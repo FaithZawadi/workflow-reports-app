@@ -1,0 +1,108 @@
+import React from "react";
+import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { PdfHeader, PdfFooter, TitlePill, R } from "./shared";
+
+const GOLD = "#F5A800";
+const COAL = "#161310";
+const INK = "#26221C";
+const MUTE = "#6B6355";
+const FAIL = "#B03A2E";
+
+const money = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+const s = StyleSheet.create({
+  page: { paddingTop: 26, paddingBottom: 72, paddingHorizontal: 32, fontFamily: "Helvetica", fontSize: 8.5, color: INK },
+  sub: { fontSize: 8.5, color: MUTE, marginTop: 2 },
+  note: { fontSize: 7.4, color: MUTE, marginTop: 3, lineHeight: 1.35 },
+  row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#E4DCCB", alignItems: "stretch" },
+  th: { fontSize: 7, fontFamily: "Helvetica-Bold", color: "#fff", backgroundColor: COAL, paddingVertical: 5, paddingHorizontal: 4 },
+  td: { fontSize: 8, color: INK, paddingVertical: 5, paddingHorizontal: 4, justifyContent: "center" },
+  tdName: { fontSize: 8.4, color: INK, fontFamily: "Helvetica-Bold" },
+  tdSmall: { fontSize: 6.8, color: MUTE },
+  num: { fontFamily: "Courier" },
+  // column widths
+  cNo: { width: "4%", textAlign: "center" },
+  cWorker: { width: "25%" },
+  cPhone: { width: "15%" },
+  cSite: { width: "16%" },
+  cDays: { width: "8%", textAlign: "center" },
+  cShifts: { width: "9%", textAlign: "center" },
+  cRate: { width: "11%", textAlign: "right" },
+  cPay: { width: "12%", textAlign: "right" },
+  totRow: { flexDirection: "row", backgroundColor: COAL, marginTop: 2, paddingVertical: 7, paddingHorizontal: 4, alignItems: "center" },
+  totLabel: { fontSize: 9, fontFamily: "Helvetica-Bold", color: GOLD, letterSpacing: 0.5, flex: 1 },
+  totCell: { fontSize: 9, fontFamily: "Helvetica-Bold", color: "#fff" },
+  totPay: { fontSize: 10.5, fontFamily: "Courier-Bold", color: GOLD },
+});
+
+// Accumulated wages: one line per casual, summing every day and shift they
+// worked over the selected period. Pay = shifts worked × the worker's per-shift
+// rate.
+export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, rangeLabel, generatedByName, logoSrc }) {
+  return (
+    <Document>
+      <Page size="A4" style={s.page} wrap>
+        <PdfHeader
+          logoSrc={logoSrc}
+          kind="management"
+          meta={[
+            { k: "Period", v: rangeLabel || "All time" },
+            { k: "Generated", v: new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) },
+            ...(generatedByName ? [{ k: "By", v: generatedByName }] : []),
+          ]}
+        />
+
+        <TitlePill title="Accumulated wages" status={{ label: `${rows.length} worker${rows.length === 1 ? "" : "s"}`, bg: R.COAL, color: R.GOLD }} />
+        <Text style={s.sub}>{filterLabel ? `${filterLabel} · ` : ""}shifts &amp; days summed per casual</Text>
+
+        <View style={[s.row, { marginTop: 10 }]} fixed>
+          <Text style={[s.th, s.cNo]}>#</Text>
+          <Text style={[s.th, s.cWorker]}>Worker</Text>
+          <Text style={[s.th, s.cPhone]}>Phone</Text>
+          <Text style={[s.th, s.cSite]}>Site</Text>
+          <Text style={[s.th, s.cDays]}>Days</Text>
+          <Text style={[s.th, s.cShifts]}>Shifts</Text>
+          <Text style={[s.th, s.cRate]}>Rate/shift</Text>
+          <Text style={[s.th, s.cPay]}>Pay</Text>
+        </View>
+
+        {rows.length === 0 ? (
+          <Text style={[s.sub, { marginTop: 10 }]}>No attendance in this period.</Text>
+        ) : (
+          rows.map((r, i) => (
+            <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
+              <Text style={[s.td, s.cNo, s.num, { color: MUTE }]}>{i + 1}</Text>
+              <View style={[s.td, s.cWorker]}>
+                <Text style={s.tdName}>{r.workerName}</Text>
+                {r.jobTitle ? <Text style={s.tdSmall}>{r.jobTitle}</Text> : null}
+              </View>
+              <Text style={[s.td, s.cPhone, s.num]}>{r.phone || "—"}</Text>
+              <Text style={[s.td, s.cSite]}>{r.site || "—"}</Text>
+              <Text style={[s.td, s.cDays, s.num]}>{r.days}</Text>
+              <Text style={[s.td, s.cShifts, s.num, r.shifts > r.days ? { fontFamily: "Courier-Bold", color: "#2d6a40" } : {}]}>{r.shifts}</Text>
+              <Text style={[s.td, s.cRate, s.num, r.rate == null ? { color: FAIL } : {}]}>{r.rate == null ? "— no rate" : money(r.rate)}</Text>
+              <Text style={[s.td, s.cPay, s.num, { fontFamily: "Courier-Bold" }, r.pay == null ? { color: FAIL } : {}]}>{r.pay == null ? "—" : money(r.pay)}</Text>
+            </View>
+          ))
+        )}
+
+        {rows.length > 0 && (
+          <View style={s.totRow} wrap={false}>
+            <Text style={s.totLabel}>TOTAL · {rows.length} worker{rows.length === 1 ? "" : "s"}</Text>
+            <Text style={[s.totCell, s.cDays, { textAlign: "center" }]}>{totals.days || 0}</Text>
+            <Text style={[s.totCell, s.cShifts, { textAlign: "center" }]}>{totals.shifts || 0}</Text>
+            <Text style={[s.totCell, s.cRate]}> </Text>
+            <Text style={[s.totPay, s.cPay]}>{money(totals.pay || 0)}</Text>
+          </View>
+        )}
+
+        {totals.unset ? (
+          <Text style={s.note}>{totals.unset} worker{totals.unset === 1 ? " has" : "s have"} no per-shift rate set, so their pay is not included in the total. Set a rate under Workers.</Text>
+        ) : null}
+        <Text style={s.note}>Each clock-in → clock-out is one shift; pay = shifts worked × the worker&#39;s rate per shift. A short break (back within 20 min) stays one shift; an unclosed clock-in is auto-closed at 8h.</Text>
+
+        <PdfFooter serial="Accumulated wages" />
+      </Page>
+    </Document>
+  );
+}

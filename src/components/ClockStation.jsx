@@ -125,7 +125,7 @@ export default function ClockStation({ manager }) {
   // for the log (matched ✓ / ✗ is recorded), and NEVER refuses the punch or asks
   // for a second tap — the manager is operating the device and taps the right
   // person. Clocking also works with no camera / no face models at all.
-  const punch = async (w) => {
+  const punch = async (w, shift) => {
     if (busyId) return;
     setBusyId(w.id);
 
@@ -145,7 +145,7 @@ export default function ClockStation({ manager }) {
     }
 
     const loc = await getLocation();
-    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, site: site || undefined, ...loc };
+    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, site: site || undefined, ...(type === "IN" && shift ? { shift } : {}), ...loc };
     const tag = matched === false ? " · face unverified" : "";
     const hhmm = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -279,7 +279,7 @@ export default function ClockStation({ manager }) {
           facing={camFacing}
           camErr={camErr}
           busy={busyId === selected.id}
-          onApprove={async () => { const w = selected; await punch(w); setSelected(null); }}
+          onApprove={async (shift) => { const w = selected; await punch(w, shift); setSelected(null); }}
           onCancel={() => setSelected(null)}
         />
       )}
@@ -305,6 +305,12 @@ function ClockConfirm({ worker, streamRef, facing = "user", camErr, busy, onAppr
   const since = worker.lastAt ? new Date(worker.lastAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   const actionBg = inNow ? "#B03A2E" : "#2E7D46";
 
+  // First clock-in of the day is the Day shift; if they already finished one
+  // today (last event was a clock-out today), default the next to Night. The
+  // manager can switch it before approving.
+  const sameDay = (a) => a && new Date(a).toDateString() === new Date().toDateString();
+  const [shift, setShift] = useState(sameDay(worker.lastAt) && worker.lastType === "OUT" ? "NIGHT" : "DAY");
+
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 65, background: "#0e0c0a", display: "flex", flexDirection: "column", color: "#fff" }}>
       {/* Registered face — big, like an access-control badge */}
@@ -329,8 +335,18 @@ function ClockConfirm({ worker, streamRef, facing = "user", camErr, busy, onAppr
         <div style={{ fontSize: 13.5, color: inNow ? "#8fe3a6" : "#9a9284", marginTop: 3, marginBottom: 14 }}>
           {worker.jobTitle ? worker.jobTitle + " · " : ""}{inNow ? `● Currently IN${since ? " since " + since : ""}` : "Not clocked in"}
         </div>
-        <button onClick={onApprove} disabled={busy} style={{ width: "100%", padding: 18, borderRadius: 14, border: 0, background: actionBg, color: "#fff", fontWeight: 900, fontSize: 19, letterSpacing: 0.3 }}>
-          {busy ? "Saving…" : inNow ? "✓ Clock OUT" : "✓ Clock IN"}
+        {!inNow && (
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.3, textTransform: "uppercase", color: "#9a9284", marginBottom: 6 }}>Shift</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {[["DAY", "☀️ Day"], ["NIGHT", "🌙 Night"]].map(([k, label]) => (
+                <button key={k} onClick={() => setShift(k)} style={{ flex: 1, padding: "12px 10px", borderRadius: 12, border: `2px solid ${shift === k ? GOLD : "#3a342c"}`, background: shift === k ? "rgba(245,168,0,.16)" : "transparent", color: shift === k ? "#fff" : "#c9c1b0", fontWeight: 800, fontSize: 15 }}>{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <button onClick={() => onApprove(shift)} disabled={busy} style={{ width: "100%", padding: 18, borderRadius: 14, border: 0, background: actionBg, color: "#fff", fontWeight: 900, fontSize: 19, letterSpacing: 0.3 }}>
+          {busy ? "Saving…" : inNow ? "✓ Clock OUT" : `✓ Clock IN · ${shift === "NIGHT" ? "Night" : "Day"}`}
         </button>
         <button onClick={onCancel} disabled={busy} style={{ width: "100%", padding: 13, marginTop: 8, background: "transparent", border: "1px solid #3a342c", color: "#c9c1b0", borderRadius: 12, fontWeight: 700, fontSize: 14 }}>Cancel</button>
       </div>

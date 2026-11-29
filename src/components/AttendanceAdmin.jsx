@@ -88,7 +88,7 @@ function ClockLog() {
               <tr key={e.id}>
                 <td style={td}><b>{e.workerName}</b>{e.jobTitle ? <span style={{ color: MUTE }}> · {e.jobTitle}</span> : ""}</td>
                 <td style={{ ...td, color: e.site ? INK : MUTE }}>{e.site || "—"}</td>
-                <td style={td}><span style={{ fontWeight: 800, fontSize: 11, textTransform: "uppercase", color: "#fff", background: e.type === "IN" ? PASS : WAIT, padding: "2px 7px", borderRadius: 4 }}>{e.type}</span></td>
+                <td style={td}><span style={{ fontWeight: 800, fontSize: 11, textTransform: "uppercase", color: "#fff", background: e.type === "IN" ? PASS : WAIT, padding: "2px 7px", borderRadius: 4 }}>{e.type}</span>{e.type === "IN" && e.shift ? <span style={{ marginLeft: 5, fontSize: 10.5, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: e.shift === "NIGHT" ? "#272233" : "#fcefc9", color: e.shift === "NIGHT" ? "#cdbcf2" : "#8a6d00", whiteSpace: "nowrap" }}>{e.shift === "NIGHT" ? "🌙 Night" : "☀️ Day"}</span> : null}</td>
                 <td style={{ ...td, whiteSpace: "nowrap" }}>{new Date(e.at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                 {withPhotos && <td style={td}>{e.selfie ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={e.selfie} alt="" onClick={() => setLightbox(e.selfie)} style={{ width: 38, height: 38, borderRadius: 6, objectFit: "cover", cursor: "pointer", border: "1px solid #e6e0d2" }} />) : <span style={{ color: MUTE, fontSize: 12 }}>—</span>}</td>}
                 <td style={td}>{e.lat != null ? <a href={`https://www.google.com/maps?q=${e.lat},${e.lng}`} target="_blank" rel="noreferrer" style={{ color: "#8a6d00", fontSize: 12 }}>map</a> : <span style={{ color: MUTE }}>—</span>}</td>
@@ -116,25 +116,33 @@ function WagesReport() {
   const [site, setSite] = useState("");
   const [registeredBy, setRegisteredBy] = useState("");
   const [registrars, setRegistrars] = useState([]);
+  const [workerId, setWorkerId] = useState("");
+  const [workers, setWorkers] = useState([]);
   const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, totalShifts: 0, unset: 0 });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { fetch("/api/attendance/registrars").then((r) => (r.ok ? r.json() : { registrars: [] })).then((d) => setRegistrars(d.registrars || [])).catch(() => {}); }, []);
+  // Roster for the by-casual filter — scoped to the workers this manager may see.
+  useEffect(() => {
+    const qs = new URLSearchParams({ all: "1", ...(registeredBy ? { registeredBy } : {}) });
+    fetch(`/api/attendance/workers?${qs}`).then((r) => (r.ok ? r.json() : { workers: [] })).then((d) => setWorkers(d.workers || [])).catch(() => {});
+  }, [registeredBy]);
 
-  const params = () => ({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}) });
+  const params = () => ({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) });
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}) });
+      const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) });
       const r = await fetch(`/api/attendance/wages?${qs}`);
       const d = await r.json();
       if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, totalShifts: d.totalShifts || 0, unset: d.unset || 0 });
     } catch {}
     setBusy(false);
-  }, [from, to, site, registeredBy]);
+  }, [from, to, site, registeredBy, workerId]);
   useEffect(() => { load(); }, [load]);
 
   const csvHref = `/api/attendance/wages?${new URLSearchParams({ ...params(), format: "csv" })}`;
+  const pdfHref = `/api/attendance/wages/pdf?${new URLSearchParams(params())}`;
 
   // Group rows by day so each day's wages read together, with a daily subtotal.
   const byDay = useMemo(() => {
@@ -156,6 +164,12 @@ function WagesReport() {
         <button className="btn" onClick={() => { setFrom(daysAgoStr(6)); setTo(todayStr()); }} style={{ fontSize: 12 }}>7 days</button>
         <button className="btn" onClick={() => { setFrom(daysAgoStr(29)); setTo(todayStr()); }} style={{ fontSize: 12 }}>30 days</button>
         <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="Filter by site…" className="input" style={{ padding: 7, fontSize: 12, maxWidth: 160 }} />
+        <label style={{ fontSize: 12, color: MUTE }}>Casual<br />
+          <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className="input" style={{ padding: 7, fontSize: 12.5, width: "auto", maxWidth: 200 }}>
+            <option value="">All casuals</option>
+            {workers.map((w) => <option key={w.id} value={w.id}>{w.name}{w.idNumber ? ` · ${w.idNumber}` : ""}</option>)}
+          </select>
+        </label>
         {registrars.length > 1 && (
           <label style={{ fontSize: 12, color: MUTE }}>Registered by<br />
             <select value={registeredBy} onChange={(e) => setRegisteredBy(e.target.value)} className="input" style={{ padding: 7, fontSize: 12.5, width: "auto", maxWidth: 180 }}>
@@ -164,7 +178,10 @@ function WagesReport() {
             </select>
           </label>
         )}
-        <a className="btn btn-dark" href={csvHref} style={{ fontSize: 12, textDecoration: "none", marginLeft: "auto" }}>⬇ Export CSV</a>
+        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+          <a className="btn" href={csvHref} style={{ fontSize: 12, textDecoration: "none" }}>⬇ CSV</a>
+          <a className="btn btn-dark" href={pdfHref} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>⬇ PDF (accumulated)</a>
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
@@ -213,6 +230,19 @@ function WagesReport() {
       </div>
       {busy && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Loading…</div>}
     </div>
+  );
+}
+
+// Small Day / Night chips for a worker's shifts on a given day.
+function ShiftChips({ labels }) {
+  if (!labels || !labels.length) return <span style={{ color: MUTE }}>—</span>;
+  return (
+    <span style={{ display: "inline-flex", gap: 3, flexWrap: "wrap", justifyContent: "center" }}>
+      {labels.map((l, i) => {
+        const night = l === "NIGHT";
+        return <span key={i} style={{ fontSize: 10.5, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: night ? "#272233" : "#fcefc9", color: night ? "#cdbcf2" : "#8a6d00", whiteSpace: "nowrap" }}>{night ? "🌙 Night" : "☀️ Day"}</span>;
+      })}
+    </span>
   );
 }
 
@@ -304,7 +334,7 @@ function ClockingReport() {
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: period === "day" ? 520 : 560 }}>
             <thead>
               {period === "day" ? (
-                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
+                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Shift(s)</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
               ) : period === "week" ? (
                 <tr><th style={th}>Worker</th>{(data?.days || []).map((d) => <th key={d} style={{ ...th, textAlign: "center" }}>{new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" })}<br /><span style={{ color: "#b6ab93" }}>{d.slice(8)}</span></th>)}<th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr>
               ) : (
@@ -320,7 +350,7 @@ function ClockingReport() {
                       <div><b>{w.name}</b>{w.jobTitle ? <span style={{ color: MUTE }}> · {w.jobTitle}</span> : ""}</div>
                       <div style={{ fontSize: 11.5, marginTop: 1 }}>{w.phone ? <a href={`tel:${w.phone}`} style={{ color: "#2d6a40", textDecoration: "none", fontWeight: 700 }}>📱 {w.phone}</a> : <span style={{ color: MUTE }}>📱 no phone</span>}</div>
                     </td>
-                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center", fontWeight: first?.shifts > 1 ? 800 : 400, color: first?.shifts > 1 ? "#2d6a40" : INK }}>{first?.shifts || 0}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
+                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center" }}><ShiftChips labels={first?.shiftLabels} /></td><td style={{ ...td, textAlign: "center", fontWeight: first?.shifts > 1 ? 800 : 400, color: first?.shifts > 1 ? "#2d6a40" : INK }}>{first?.shifts || 0}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
                     {period === "week" && <>{data.days.map((d) => <td key={d} style={{ ...td, textAlign: "center", color: w.perDay[d] ? INK : "#cfc8ba", fontVariantNumeric: "tabular-nums" }}>{w.perDay[d] ? hm(w.perDay[d].minutes) : "·"}</td>)}<td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
                     {period === "month" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td><td style={{ ...td, textAlign: "right", color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.dailyWage) : "—"}</td><td style={{ ...td, textAlign: "right", fontWeight: 700, color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.totalShifts * w.dailyWage) : "—"}</td></>}
                   </tr>

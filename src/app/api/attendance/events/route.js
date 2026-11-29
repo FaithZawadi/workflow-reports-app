@@ -77,6 +77,7 @@ export async function GET(req) {
     jobTitle: e.worker?.jobTitle || null,
     site: e.site || null,
     type: e.type,
+    shift: e.shift || null,
     at: e.at,
     matched: e.matched,
     matchScore: e.matchScore,

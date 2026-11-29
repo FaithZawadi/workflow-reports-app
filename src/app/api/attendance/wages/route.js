@@ -28,6 +28,8 @@ export async function GET(req) {
   const where = {};
   const site = sp.get("site");
   if (site) where.site = site;
+  const workerId = (sp.get("workerId") || "").trim();
+  if (workerId) where.workerId = workerId;
   // Each manager sees only the workers they registered; admins see all and may
   // narrow to one registrar via ?registeredBy=<userId>.
   const wf = eventWorkerFilter(user, sp.get("registeredBy") || undefined);

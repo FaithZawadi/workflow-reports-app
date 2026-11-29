@@ -15,21 +15,21 @@ export const BREAK_MERGE_MIN = 20; // a gap this short between pairs is a break,
 // worked minutes (breaks excluded), and the day's boundary times.
 export function shiftsFor(events, { autoOutMin = AUTO_OUT_MIN, breakMergeMin = BREAK_MERGE_MIN } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
-  let openIn = null, minutes = 0, firstIn = null, lastOut = null, open = false, autoOut = null;
-  const pairs = []; // { inMs, outMs } for each completed (or auto-closed) pair, in time order
+  let openIn = null, openShift = null, minutes = 0, firstIn = null, lastOut = null, open = false, autoOut = null;
+  const pairs = []; // { inMs, outMs, shift } for each completed (or auto-closed) pair, in time order
 
   for (const e of sorted) {
     if (e.type === "IN") {
       if (!firstIn) firstIn = e.at;
-      if (openIn == null) openIn = e.at; // ignore a repeat IN while already clocked in
+      if (openIn == null) { openIn = e.at; openShift = e.shift || null; } // ignore a repeat IN while already clocked in
     } else if (e.type === "OUT") {
       lastOut = e.at;
       if (openIn != null) {
         const inMs = new Date(openIn).getTime();
         const outMs = new Date(e.at).getTime();
         const m = (outMs - inMs) / 60000;
-        if (m > 0) { minutes += Math.min(m, 1440); pairs.push({ inMs, outMs }); }
-        openIn = null;
+        if (m > 0) { minutes += Math.min(m, 1440); pairs.push({ inMs, outMs, shift: openShift }); }
+        openIn = null; openShift = null;
       }
     }
   }
@@ -40,18 +40,22 @@ export function shiftsFor(events, { autoOutMin = AUTO_OUT_MIN, breakMergeMin = B
     const inMs = new Date(openIn).getTime();
     const endMs = Math.min(inMs + autoOutMin * 60000, Date.now());
     const m = (endMs - inMs) / 60000;
-    if (m > 0) { minutes += Math.min(m, autoOutMin); pairs.push({ inMs, outMs: endMs }); }
+    if (m > 0) { minutes += Math.min(m, autoOutMin); pairs.push({ inMs, outMs: endMs, shift: openShift }); }
     autoOut = new Date(inMs + autoOutMin * 60000).toISOString();
   }
 
   // Count shifts: one per pair, but merge a pair that starts within breakMergeMin
-  // of the previous pair's end (a short break within the same shift).
+  // of the previous pair's end (a short break within the same shift). Collect the
+  // DAY/NIGHT label of each counted shift (falling back to order: 1st=DAY, 2nd=NIGHT).
   let shifts = 0;
+  const labels = [];
   for (let i = 0; i < pairs.length; i++) {
-    if (i === 0) { shifts = 1; continue; }
-    const gap = (pairs[i].inMs - pairs[i - 1].outMs) / 60000;
-    if (gap > breakMergeMin) shifts += 1;
+    const isNew = i === 0 || (pairs[i].inMs - pairs[i - 1].outMs) / 60000 > breakMergeMin;
+    if (isNew) {
+      shifts += 1;
+      labels.push(pairs[i].shift || (shifts === 1 ? "DAY" : "NIGHT"));
+    }
   }
 
-  return { shifts, minutes: Math.max(0, Math.round(minutes)), firstIn, lastOut, open, autoOut };
+  return { shifts, labels, minutes: Math.max(0, Math.round(minutes)), firstIn, lastOut, open, autoOut };
 }

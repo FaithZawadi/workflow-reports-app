@@ -70,7 +70,7 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 50000,
-    select: { workerId: true, type: true, at: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, siteName: true } } },
+    select: { workerId: true, type: true, at: true, shift: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, siteName: true } } },
   });
 
   // Group events by worker then day.
@@ -92,7 +92,7 @@ export async function GET(req) {
       const evs = w.days.get(d);
       if (!evs || !evs.length) continue;
       const s = shiftsFor(evs);
-      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, shifts: s.shifts, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
+      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, shifts: s.shifts, shiftLabels: s.labels, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
       totalMinutes += s.minutes;
       totalShifts += s.shifts;
       daysPresent += 1;
@@ -111,10 +111,11 @@ export async function GET(req) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const hrs = (m) => (m / 60).toFixed(2);
     const pay = (shifts, rate) => (rate == null ? "" : (shifts * Number(rate)).toFixed(2));
+    const shiftNames = (labels) => (labels || []).map((l) => (l === "NIGHT" ? "Night" : "Day")).join(" + ");
     const rows = [];
     if (period === "day") {
-      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Shifts", "Hours", "Rate/shift", "Pay"]);
-      for (const w of workers) { const d = w.perDay[from] || {}; const sh = d.shifts || 0; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", sh, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(sh, w.dailyWage)]); }
+      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Shift(s)", "Shifts", "Hours", "Rate/shift", "Pay"]);
+      for (const w of workers) { const d = w.perDay[from] || {}; const sh = d.shifts || 0; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", shiftNames(d.shiftLabels), sh, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(sh, w.dailyWage)]); }
     } else {
       rows.push(["Worker", "Phone", "Job title", "Site", ...days, "Shifts", "Total hours", "Rate/shift", "Pay"]);
       for (const w of workers) rows.push([w.name, w.phone || "", w.jobTitle || "", w.site || "", ...days.map((d) => (w.perDay[d] ? hrs(w.perDay[d].minutes) : "")), w.totalShifts, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(w.totalShifts, w.dailyWage)]);

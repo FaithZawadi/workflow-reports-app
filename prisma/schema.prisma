@@ -1101,6 +1101,7 @@ model ClockEvent {
   byManagerName String? // the manager operating the clocking phone
   deviceLabel   String?
   site          String? // the site the clocking station is set to for this punch
+  shift         String? // DAY (first shift) | NIGHT (second shift), set at clock-in
 
   @@index([workerId])
   @@index([at])
