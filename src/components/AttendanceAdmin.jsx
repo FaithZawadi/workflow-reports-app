@@ -116,7 +116,7 @@ function WagesReport() {
   const [site, setSite] = useState("");
   const [registeredBy, setRegisteredBy] = useState("");
   const [registrars, setRegistrars] = useState([]);
-  const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, unset: 0 });
+  const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, totalShifts: 0, unset: 0 });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { fetch("/api/attendance/registrars").then((r) => (r.ok ? r.json() : { registrars: [] })).then((d) => setRegistrars(d.registrars || [])).catch(() => {}); }, []);
@@ -128,7 +128,7 @@ function WagesReport() {
       const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}) });
       const r = await fetch(`/api/attendance/wages?${qs}`);
       const d = await r.json();
-      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, unset: d.unset || 0 });
+      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, totalShifts: d.totalShifts || 0, unset: d.unset || 0 });
     } catch {}
     setBusy(false);
   }, [from, to, site, registeredBy]);
@@ -169,27 +169,29 @@ function WagesReport() {
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <Stat label="Worker-days" value={data.workerDays} />
+        <Stat label="Shifts" value={data.totalShifts} />
         <Stat label="Total wages" value={money(data.total) || "0"} />
-        {data.unset > 0 && <Stat label="No wage set" value={data.unset} warn />}
+        {data.unset > 0 && <Stat label="No rate set" value={data.unset} warn />}
       </div>
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
-        One day present (any clock-in that day) earns the worker their current daily wage. Workers with no daily wage set show a dash — set it under <b>Workers</b>.
+        Each clock-in→clock-out is one shift; a worker is paid their rate for every shift worked, so two shifts in a day pays twice. A short break (clock out then back in within 20 min) stays one shift. Workers with no rate set show a dash — set it under <b>Workers</b>.
       </p>
 
       {data.rows.length === 0 && !busy && <div className="muted" style={{ fontSize: 13, padding: 12 }}>No attendance in this range.</div>}
 
       <div style={{ overflowX: "auto" }}>
         {byDay.map(([date, rows]) => {
-          const daySum = rows.reduce((s, r) => s + (Number(r.dailyWage) || 0), 0);
+          const daySum = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
+          const dayShifts = rows.reduce((s, r) => s + (Number(r.shifts) || 0), 0);
           return (
             <div key={date} style={{ marginBottom: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "4px 8px", background: "#faf7ef", borderRadius: 6, border: "1px solid #efe9db" }}>
                 <b style={{ fontSize: 13, color: INK }}>{dayLabel(date)}</b>
-                <span style={{ fontSize: 12.5, color: INK, fontWeight: 700 }}>{rows.length} worker{rows.length === 1 ? "" : "s"} · {money(daySum) || "0"}</span>
+                <span style={{ fontSize: 12.5, color: INK, fontWeight: 700 }}>{rows.length} worker{rows.length === 1 ? "" : "s"} · {dayShifts} shift{dayShifts === 1 ? "" : "s"} · {money(daySum) || "0"}</span>
               </div>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
-                <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "right" }}>Daily wage</th></tr></thead>
+                <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Pay</th></tr></thead>
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i}>
@@ -198,7 +200,9 @@ function WagesReport() {
                         <div style={{ fontSize: 11.5, marginTop: 1 }}>{r.phone ? <a href={`tel:${r.phone}`} style={{ color: "#2d6a40", textDecoration: "none", fontWeight: 700 }}>📱 {r.phone}</a> : <span style={{ color: MUTE }}>📱 no phone</span>}</div>
                       </td>
                       <td style={{ ...td, color: r.site ? INK : MUTE }}>{r.site || "—"}</td>
-                      <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", color: r.dailyWage == null ? FAIL : INK }}>{r.dailyWage == null ? "—" : money(r.dailyWage)}</td>
+                      <td style={{ ...td, textAlign: "center", fontWeight: r.shifts > 1 ? 800 : 400, color: r.shifts > 1 ? "#2d6a40" : INK }}>{r.shifts}{r.shifts > 1 ? "×" : ""}</td>
+                      <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", color: r.rate == null ? FAIL : MUTE }}>{r.rate == null ? "—" : money(r.rate)}</td>
+                      <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: r.pay == null ? FAIL : INK }}>{r.pay == null ? "—" : money(r.pay)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -289,6 +293,7 @@ function ClockingReport() {
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <Stat label="Workers" value={rows.length} />
         <Stat label="Worker-days" value={data?.totals?.workerDays || 0} />
+        <Stat label="Shifts" value={data?.totals?.shifts || 0} />
         <Stat label="Total hours" value={hm(totalMin)} />
       </div>
 
@@ -299,11 +304,11 @@ function ClockingReport() {
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: period === "day" ? 520 : 560 }}>
             <thead>
               {period === "day" ? (
-                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Sessions</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
+                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
               ) : period === "week" ? (
-                <tr><th style={th}>Worker</th>{(data?.days || []).map((d) => <th key={d} style={{ ...th, textAlign: "center" }}>{new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" })}<br /><span style={{ color: "#b6ab93" }}>{d.slice(8)}</span></th>)}<th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr>
+                <tr><th style={th}>Worker</th>{(data?.days || []).map((d) => <th key={d} style={{ ...th, textAlign: "center" }}>{new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" })}<br /><span style={{ color: "#b6ab93" }}>{d.slice(8)}</span></th>)}<th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr>
               ) : (
-                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total hours</th><th style={{ ...th, textAlign: "right" }}>Daily wage</th><th style={{ ...th, textAlign: "right" }}>Est. pay</th></tr>
+                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total hours</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Est. pay</th></tr>
               )}
             </thead>
             <tbody>
@@ -315,9 +320,9 @@ function ClockingReport() {
                       <div><b>{w.name}</b>{w.jobTitle ? <span style={{ color: MUTE }}> · {w.jobTitle}</span> : ""}</div>
                       <div style={{ fontSize: 11.5, marginTop: 1 }}>{w.phone ? <a href={`tel:${w.phone}`} style={{ color: "#2d6a40", textDecoration: "none", fontWeight: 700 }}>📱 {w.phone}</a> : <span style={{ color: MUTE }}>📱 no phone</span>}</div>
                     </td>
-                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center" }}>{first?.sessions || 0}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
-                    {period === "week" && <>{data.days.map((d) => <td key={d} style={{ ...td, textAlign: "center", color: w.perDay[d] ? INK : "#cfc8ba", fontVariantNumeric: "tabular-nums" }}>{w.perDay[d] ? hm(w.perDay[d].minutes) : "·"}</td>)}<td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
-                    {period === "month" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td><td style={{ ...td, textAlign: "right", color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.dailyWage) : "—"}</td><td style={{ ...td, textAlign: "right", fontWeight: 700, color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.daysPresent * w.dailyWage) : "—"}</td></>}
+                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center", fontWeight: first?.shifts > 1 ? 800 : 400, color: first?.shifts > 1 ? "#2d6a40" : INK }}>{first?.shifts || 0}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
+                    {period === "week" && <>{data.days.map((d) => <td key={d} style={{ ...td, textAlign: "center", color: w.perDay[d] ? INK : "#cfc8ba", fontVariantNumeric: "tabular-nums" }}>{w.perDay[d] ? hm(w.perDay[d].minutes) : "·"}</td>)}<td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
+                    {period === "month" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td><td style={{ ...td, textAlign: "right", color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.dailyWage) : "—"}</td><td style={{ ...td, textAlign: "right", fontWeight: 700, color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.totalShifts * w.dailyWage) : "—"}</td></>}
                   </tr>
                 );
               })}
@@ -326,7 +331,7 @@ function ClockingReport() {
         </div>
       )}
       {busy && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Loading…</div>}
-      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Hours are from paired clock-in → clock-out times (Africa/Nairobi). A worker who doesn’t clock out is auto-clocked-out 8 hours after their clock-in (shown as “· auto”), capped at 8h. Monthly “Est. pay” is days present × the worker’s daily wage.</p>
+      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Each clock-in → clock-out is one shift (Africa/Nairobi); two shifts in a day count and pay twice. A short break (back within 20 min) stays one shift. A worker who doesn’t clock out is auto-clocked-out 8 hours after their clock-in (shown as “· auto”), capped at 8h. “Est. pay” is shifts worked × the worker’s rate per shift.</p>
     </div>
   );
 }
@@ -425,7 +430,7 @@ function Workers() {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: INK, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{w.name}{!w.active && <span style={{ color: FAIL, fontSize: 11, fontWeight: 800 }}> · inactive</span>}</div>
-                <div style={{ fontSize: 11.5, color: MUTE, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[w.jobTitle, w.idNumber ? `ID ${w.idNumber}` : null, w.phone, w.dailyWage != null ? `${money(w.dailyWage)}/day` : null].filter(Boolean).join(" · ") || "—"}</div>
+                <div style={{ fontSize: 11.5, color: MUTE, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{[w.jobTitle, w.idNumber ? `ID ${w.idNumber}` : null, w.phone, w.dailyWage != null ? `${money(w.dailyWage)}/shift` : null].filter(Boolean).join(" · ") || "—"}</div>
               </div>
               <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: w.siteName ? "#eef3ee" : "#f3efe6", color: w.siteName ? "#2d6a40" : MUTE, whiteSpace: "nowrap", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }}>📍 {w.siteName || "No site"}</span>
               <button className="btn" onClick={() => openManage(w)} style={{ fontSize: 12, flexShrink: 0 }}>{expanded === w.id ? "Close" : "Manage"}</button>
@@ -448,7 +453,7 @@ function Workers() {
                     <label style={{ fontSize: 12, color: MUTE }}>Phone<input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="+254…" /></label>
                     <label style={{ fontSize: 12, color: MUTE }}>Job title<input value={form.jobTitle} onChange={(e) => setForm((f) => ({ ...f, jobTitle: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="e.g. Casual" /></label>
                     <label style={{ fontSize: 12, color: MUTE }}>Gender<input value={form.gender} onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="Male / Female" /></label>
-                    <label style={{ fontSize: 12, color: MUTE }}>Daily wage<input type="number" min={0} inputMode="decimal" value={form.dailyWage} onChange={(e) => setForm((f) => ({ ...f, dailyWage: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="e.g. 800" /></label>
+                    <label style={{ fontSize: 12, color: MUTE }}>Rate per shift<input type="number" min={0} inputMode="decimal" value={form.dailyWage} onChange={(e) => setForm((f) => ({ ...f, dailyWage: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="e.g. 800" /></label>
                   </div>
                   <label style={{ fontSize: 12, color: MUTE }}>Home address<input value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="Estate / town" /></label>
                   <label style={{ fontSize: 12, color: MUTE }}>Next of kin<input value={form.nextOfKin} onChange={(e) => setForm((f) => ({ ...f, nextOfKin: e.target.value }))} className="input" style={{ width: "100%", padding: 8, marginTop: 2 }} placeholder="Name" /></label>
@@ -496,7 +501,7 @@ function Workers() {
                 ) : <span style={{ color: MUTE }}>No ID document on file.</span>}
                 <div><b>Gender:</b> {w.gender || "—"} · <b>Address:</b> {w.address || "—"}</div>
                 <div><b>Next of kin:</b> {w.nextOfKin || "—"}{w.nextOfKinPhone ? ` (${w.nextOfKinPhone})` : ""}</div>
-                <div><b>Daily wage:</b> {w.dailyWage != null ? `${money(w.dailyWage)} / day` : "—"}</div>
+                <div><b>Rate per shift:</b> {w.dailyWage != null ? `${money(w.dailyWage)} / shift` : "—"}</div>
                 <div style={{ color: MUTE }}>Registered by {w.registeredByName || "—"}{w.createdAt ? ` · ${new Date(w.createdAt).toLocaleDateString()}` : ""}</div>
               </div>
             )}

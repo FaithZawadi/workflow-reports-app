@@ -606,7 +606,7 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
         </label>
 
         <Field label="Job title (optional)" value={jobTitle} onChange={setJobTitle} placeholder="e.g. Casual / Technician" />
-        <Field label="Daily wage (optional)" value={dailyWage} onChange={setDailyWage} placeholder="e.g. 800" type="number" inputMode="decimal" />
+        <Field label="Rate per shift (optional)" value={dailyWage} onChange={setDailyWage} placeholder="e.g. 800" type="number" inputMode="decimal" />
         <Field label="Phone (optional)" value={phone} onChange={setPhone} placeholder="+254…" />
         <Field label="Gender (optional)" value={gender} onChange={setGender} placeholder="e.g. Male / Female" />
         <Field label="Home address (optional)" value={address} onChange={setAddress} placeholder="Estate / town" />

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
+import { shiftsFor } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,38 +36,6 @@ function listDays(from, to) {
   let cur = from;
   for (let i = 0; i < 400 && cur <= to; i++) { out.push(cur); cur = addDays(cur, 1); }
   return out;
-}
-
-// Auto clock-out this many minutes after an unclosed clock-in.
-const AUTO_OUT_MIN = 8 * 60;
-
-// Pair IN→OUT events within a worker's day and total the minutes worked.
-function sessionsFor(events) {
-  const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
-  let openIn = null, minutes = 0, sessions = 0, firstIn = null, lastOut = null, open = false, autoOut = null;
-  for (const e of sorted) {
-    if (e.type === "IN") { if (!firstIn) firstIn = e.at; openIn = e.at; }
-    else if (e.type === "OUT") {
-      lastOut = e.at;
-      if (openIn) {
-        const m = (new Date(e.at) - new Date(openIn)) / 60000;
-        if (m > 0) { minutes += Math.min(m, 1440); sessions += 1; }
-        openIn = null;
-      }
-    }
-  }
-  // A clock-in with no clock-out is auto-closed 8h after the clock-in (for people
-  // who don't clock out themselves). We count up to the auto clock-out but never
-  // past now, so it maxes out at 8h and never runs away even on an old punch.
-  if (openIn) {
-    open = true;
-    const inMs = new Date(openIn).getTime();
-    const endMs = Math.min(inMs + AUTO_OUT_MIN * 60000, Date.now());
-    const m = (endMs - inMs) / 60000;
-    if (m > 0) { minutes += Math.min(m, AUTO_OUT_MIN); sessions += 1; }
-    autoOut = new Date(inMs + AUTO_OUT_MIN * 60000).toISOString();
-  }
-  return { minutes: Math.max(0, Math.round(minutes)), sessions, firstIn, lastOut, open, autoOut };
 }
 
 // GET /api/attendance/report?period=day|week|month&date=YYYY-MM-DD&site=&format=csv
@@ -115,40 +84,44 @@ export async function GET(req) {
   }
 
   const workers = [];
-  let grandMinutes = 0, grandDays = 0;
+  let grandMinutes = 0, grandDays = 0, grandShifts = 0;
   for (const [id, w] of byWorker) {
     const perDay = {};
-    let totalMinutes = 0, daysPresent = 0;
+    let totalMinutes = 0, daysPresent = 0, totalShifts = 0;
     for (const d of days) {
       const evs = w.days.get(d);
       if (!evs || !evs.length) continue;
-      const s = sessionsFor(evs);
-      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, sessions: s.sessions, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
+      const s = shiftsFor(evs);
+      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, shifts: s.shifts, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
       totalMinutes += s.minutes;
+      totalShifts += s.shifts;
       daysPresent += 1;
     }
     if (daysPresent === 0) continue;
-    workers.push({ id, name: w.name, jobTitle: w.jobTitle, phone: w.phone, site: w.site, dailyWage: w.dailyWage, perDay, totalMinutes, daysPresent });
+    workers.push({ id, name: w.name, jobTitle: w.jobTitle, phone: w.phone, site: w.site, dailyWage: w.dailyWage, perDay, totalMinutes, daysPresent, totalShifts });
     grandMinutes += totalMinutes;
     grandDays += daysPresent;
+    grandShifts += totalShifts;
   }
   workers.sort((a, b) => a.name.localeCompare(b.name));
 
-  const payload = { period, from, to, days, workers, totals: { minutes: grandMinutes, workerDays: grandDays, workers: workers.length } };
+  const payload = { period, from, to, days, workers, totals: { minutes: grandMinutes, workerDays: grandDays, shifts: grandShifts, workers: workers.length } };
 
   if (csv) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const hrs = (m) => (m / 60).toFixed(2);
+    const pay = (shifts, rate) => (rate == null ? "" : (shifts * Number(rate)).toFixed(2));
     const rows = [];
     if (period === "day") {
-      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Sessions", "Hours"]);
-      for (const w of workers) { const d = w.perDay[from] || {}; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", d.sessions || 0, hrs(w.totalMinutes)]); }
+      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Shifts", "Hours", "Rate/shift", "Pay"]);
+      for (const w of workers) { const d = w.perDay[from] || {}; const sh = d.shifts || 0; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", sh, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(sh, w.dailyWage)]); }
     } else {
-      rows.push(["Worker", "Phone", "Job title", "Site", ...days, "Days", "Total hours"]);
-      for (const w of workers) rows.push([w.name, w.phone || "", w.jobTitle || "", w.site || "", ...days.map((d) => (w.perDay[d] ? hrs(w.perDay[d].minutes) : "")), w.daysPresent, hrs(w.totalMinutes)]);
+      rows.push(["Worker", "Phone", "Job title", "Site", ...days, "Shifts", "Total hours", "Rate/shift", "Pay"]);
+      for (const w of workers) rows.push([w.name, w.phone || "", w.jobTitle || "", w.site || "", ...days.map((d) => (w.perDay[d] ? hrs(w.perDay[d].minutes) : "")), w.totalShifts, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(w.totalShifts, w.dailyWage)]);
     }
+    const grandPay = workers.reduce((s, w) => s + (w.dailyWage == null ? 0 : (period === "day" ? (w.perDay[from]?.shifts || 0) : w.totalShifts) * Number(w.dailyWage)), 0);
     rows.push([]);
-    rows.push(["", "", "", "Totals", ...(period === "day" ? [] : days.map(() => "")), period === "day" ? "" : grandDays, hrs(grandMinutes)]);
+    rows.push(["", "", "", "Totals", ...(period === "day" ? [] : days.map(() => "")), grandShifts, hrs(grandMinutes), "", grandPay.toFixed(2)]);
     const body = rows.map((r) => r.map(esc).join(",")).join("\n");
     return new Response(body, {
       status: 200,

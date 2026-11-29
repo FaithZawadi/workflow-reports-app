@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
+import { shiftsFor } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,36 +44,56 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 20000,
-    select: { workerId: true, site: true, at: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
+    select: { workerId: true, type: true, site: true, at: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
   });
 
-  // Collapse to one entry per worker per day (the first site seen that day).
-  const seen = new Map(); // `${workerId}|${day}` -> row
+  // Group every clock event by worker + day, then count the shifts worked that
+  // day (one IN→OUT pair = one shift). A casual is paid per shift, so a day's
+  // pay = shifts worked × the worker's per-shift rate.
+  const byDay = new Map(); // `${workerId}|${day}` -> { date, worker info, events: [] }
   for (const e of events) {
     const day = dayOf(e.at);
     const key = `${e.workerId}|${day}`;
-    if (seen.has(key)) continue;
-    seen.set(key, {
-      date: day,
-      workerName: e.worker?.name || "—",
-      jobTitle: e.worker?.jobTitle || null,
-      phone: e.worker?.phone || null,
-      site: e.site || null,
-      dailyWage: e.worker?.dailyWage ?? null,
-    });
+    if (!byDay.has(key)) {
+      byDay.set(key, {
+        date: day,
+        workerName: e.worker?.name || "—",
+        jobTitle: e.worker?.jobTitle || null,
+        phone: e.worker?.phone || null,
+        site: e.site || null, // first site seen that day
+        rate: e.worker?.dailyWage ?? null,
+        events: [],
+      });
+    }
+    byDay.get(key).events.push(e);
   }
-  const rows = Array.from(seen.values()).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
-  const total = rows.reduce((s, r) => s + (Number(r.dailyWage) || 0), 0);
+  const rows = Array.from(byDay.values()).map((r) => {
+    const { shifts } = shiftsFor(r.events);
+    const sh = Math.max(1, shifts); // present that day = at least one shift
+    return {
+      date: r.date,
+      workerName: r.workerName,
+      jobTitle: r.jobTitle,
+      phone: r.phone,
+      site: r.site,
+      rate: r.rate,
+      shifts: sh,
+      pay: r.rate == null ? null : sh * Number(r.rate),
+    };
+  }).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
+  const total = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
   const workerDays = rows.length;
-  const unset = rows.filter((r) => r.dailyWage == null).length;
+  const totalShifts = rows.reduce((s, r) => s + r.shifts, 0);
+  const unset = rows.filter((r) => r.rate == null).length;
 
   if (csv) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Daily wage"]];
-    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.dailyWage == null ? "" : r.dailyWage]);
+    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Shifts", "Rate/shift", "Pay"]];
+    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.shifts, r.rate == null ? "" : r.rate, r.pay == null ? "" : r.pay]);
     out.push([]);
-    out.push(["", "", "", "", "Worker-days", workerDays]);
-    out.push(["", "", "", "", "Total", total]);
+    out.push(["", "", "", "", "", "Worker-days", workerDays, ""]);
+    out.push(["", "", "", "", "", "Total shifts", totalShifts, ""]);
+    out.push(["", "", "", "", "", "Total pay", "", total]);
     const body = out.map((r) => r.map(esc).join(",")).join("\n");
     return new Response(body, {
       status: 200,
@@ -84,5 +105,5 @@ export async function GET(req) {
     });
   }
 
-  return Response.json({ rows, total, workerDays, unset });
+  return Response.json({ rows, total, workerDays, totalShifts, unset });
 }
