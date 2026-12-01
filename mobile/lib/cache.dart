@@ -1,11 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-// A tiny on-device cache for API responses so the app behaves like a normal
-// app offline: the last-seen registry, report, dashboard and tasks stay
-// available (and no bare "Not signed in" error) when the network or token is
-// briefly unavailable. Stored via the same encrypted secure storage as the
-// token — cleared on sign-out.
+
 class LocalCache {
   static const _s = FlutterSecureStorage();
 

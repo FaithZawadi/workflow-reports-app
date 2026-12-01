@@ -157,6 +157,21 @@ export function MaterialRequisitionDocument({ request, logoSrc }) {
           </View>
         </View>
 
+        {/* Payment details */}
+        <View style={[s.grid, { borderTopWidth: 0, marginTop: 8 }]}>
+          <View style={[s.gRow, { backgroundColor: "#efe8d8" }]}>
+            <View style={[s.gCell, { width: "100%" }]}><Text style={[s.gLabel, { fontSize: 8.5 }]}>PAYMENT DETAILS</Text></View>
+          </View>
+          <View style={s.gRow}>
+            <View style={[s.gCell, s.vdiv, { width: "50%" }]}><Text style={s.gLabel}>Payment Mode</Text><Text style={s.gVal}>{r.paymentMode || ""}</Text></View>
+            <View style={[s.gCell, { width: "50%" }]}><Text style={s.gLabel}>Payment Terms</Text><Text style={s.gVal}>{r.paymentTerms || ""}</Text></View>
+          </View>
+          <View style={s.gRowLast}>
+            <View style={[s.gCell, s.vdiv, { width: "50%" }]}><Text style={s.gLabel}>Payee / Supplier</Text><Text style={s.gVal}>{r.payeeName || r.suggestedSupplier || ""}</Text></View>
+            <View style={[s.gCell, { width: "50%" }]}><Text style={s.gLabel}>Account / Paybill</Text><Text style={s.gVal}>{r.paymentAccount || ""}</Text></View>
+          </View>
+        </View>
+
         {/* Footer */}
         <View style={s.foot} fixed>
           <Text style={s.footBar}>

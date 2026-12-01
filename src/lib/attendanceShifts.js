@@ -23,6 +23,16 @@ export const SHIFT_WINDOW_MIN = 10 * 60; // 600: a new shift needs a clock-in >1
 export const QUARTER_MIN = 2 * 60;       // 120: clock out within this → Managing Director approval
 export const HALF_MIN = 4 * 60;          // 240: reach this → full shift; between QUARTER and HALF → half shift
 
+// A day shift starts during the day, a night shift at night. The shift is set by
+// the clock-in TIME (Africa/Nairobi), never chosen by hand: a clock-in from
+// 05:00 up to 17:00 is a DAY shift, otherwise a NIGHT shift.
+export const DAY_START_HOUR = 5;
+export const NIGHT_START_HOUR = 17;
+export function shiftLabelForTime(at) {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", hourCycle: "h23" }).format(new Date(at)));
+  return h >= DAY_START_HOUR && h < NIGHT_START_HOUR ? "DAY" : "NIGHT";
+}
+
 // Group a worker's events (normally one day) into shift windows and value each
 // one. Returns shift tallies, payable units, per-shift detail and worked minutes.
 export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN } = {}) {

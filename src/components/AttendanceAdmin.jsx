@@ -104,10 +104,12 @@ function ClockLog() {
   const [from, setFrom] = useState(todayStr());
   const [to, setTo] = useState(todayStr());
   const [site, setSite] = useState("");
+  const [q, setQ] = useState("");
   const [events, setEvents] = useState([]);
   const [withPhotos, setWithPhotos] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lightbox, setLightbox] = useState(null);
+  const when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -124,6 +126,7 @@ function ClockLog() {
   const csvHref = `/api/attendance/events?${new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), format: "csv" })}`;
   const th = { textAlign: "left", fontSize: 11, textTransform: "uppercase", letterSpacing: 0.3, color: MUTE, padding: "6px 8px", borderBottom: "1px solid #e6e0d2", whiteSpace: "nowrap" };
   const td = { fontSize: 13, padding: "7px 8px", borderBottom: "1px solid #f0ebe0", verticalAlign: "middle" };
+  const shown = events.filter((e) => !q.trim() || (e.workerName || "").toLowerCase().includes(q.trim().toLowerCase()));
 
   return (
     <div style={{ marginTop: 12 }}>
@@ -133,7 +136,8 @@ function ClockLog() {
         <button className="btn" onClick={() => { setFrom(todayStr()); setTo(todayStr()); }} style={{ fontSize: 12 }}>Today</button>
         <button className="btn" onClick={() => { setFrom(daysAgoStr(6)); setTo(todayStr()); }} style={{ fontSize: 12 }}>7 days</button>
         <button className="btn" onClick={() => { setFrom(daysAgoStr(29)); setTo(todayStr()); }} style={{ fontSize: 12 }}>30 days</button>
-        <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="Filter by site…" className="input" style={{ padding: 7, fontSize: 12, maxWidth: 160 }} />
+        <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="Filter by site…" className="input" style={{ padding: 7, fontSize: 12, maxWidth: 140 }} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search casual…" className="input" style={{ padding: 7, fontSize: 12, maxWidth: 170 }} />
         <label style={{ fontSize: 12, color: MUTE, display: "flex", alignItems: "center", gap: 5 }}>
           <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Show photos
         </label>
@@ -144,15 +148,15 @@ function ClockLog() {
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
           <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>In/Out</th><th style={th}>When</th>{withPhotos && <th style={th}>Photo</th>}<th style={th}>Location</th><th style={th}>By</th></tr></thead>
           <tbody>
-            {events.length === 0 && !busy && (
-              <tr><td style={{ ...td, textAlign: "center", color: MUTE }} colSpan={withPhotos ? 7 : 6}>No clock-ins for this range.</td></tr>
+            {shown.length === 0 && !busy && (
+              <tr><td style={{ ...td, textAlign: "center", color: MUTE }} colSpan={withPhotos ? 7 : 6}>{q.trim() ? "No clock-ins match that casual." : "No clock-ins for this range."}</td></tr>
             )}
-            {events.map((e) => (
+            {shown.map((e) => (
               <tr key={e.id}>
                 <td style={td}><b>{e.workerName}</b>{e.jobTitle ? <span style={{ color: MUTE }}> · {e.jobTitle}</span> : ""}</td>
                 <td style={{ ...td, color: e.site ? INK : MUTE }}>{e.site || "—"}</td>
                 <td style={td}><span style={{ fontWeight: 800, fontSize: 11, textTransform: "uppercase", color: "#fff", background: e.type === "IN" ? PASS : WAIT, padding: "2px 7px", borderRadius: 4 }}>{e.type}</span>{e.type === "IN" && e.shift ? <span style={{ marginLeft: 5, fontSize: 10.5, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: e.shift === "NIGHT" ? "#272233" : "#fcefc9", color: e.shift === "NIGHT" ? "#cdbcf2" : "#8a6d00", whiteSpace: "nowrap" }}>{e.shift === "NIGHT" ? "🌙 Night" : "☀️ Day"}</span> : null}</td>
-                <td style={{ ...td, whiteSpace: "nowrap" }}>{new Date(e.at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                <td style={{ ...td, whiteSpace: "nowrap" }}>{when(e.at)}{e.type === "IN" && e.approvalStatus === "PENDING" ? <span title="pending MD approval" style={{ marginLeft: 5, color: "#a86a1a", fontWeight: 800 }}>⏳</span> : null}</td>
                 {withPhotos && <td style={td}>{e.selfie ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={e.selfie} alt="" onClick={() => setLightbox(e.selfie)} style={{ width: 38, height: 38, borderRadius: 6, objectFit: "cover", cursor: "pointer", border: "1px solid #e6e0d2" }} />) : <span style={{ color: MUTE, fontSize: 12 }}>—</span>}</td>}
                 <td style={td}>{e.lat != null ? <a href={`https://www.google.com/maps?q=${e.lat},${e.lng}`} target="_blank" rel="noreferrer" style={{ color: "#8a6d00", fontSize: 12 }}>map</a> : <span style={{ color: MUTE }}>—</span>}</td>
                 <td style={{ ...td, color: MUTE, fontSize: 12 }}>{e.byManagerName || "—"}</td>

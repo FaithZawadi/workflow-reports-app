@@ -15,6 +15,7 @@ const STATUS_CHIP = {
 };
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
+const PAY_MODES = ["", "Cash", "Cheque", "Bank transfer", "M-Pesa", "Credit / on account"];
 const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
 
 export default function MrfForms({ profile }) {
@@ -89,6 +90,11 @@ export default function MrfForms({ profile }) {
                           <div className="muted" style={{ fontSize: 11.5 }}>
                             {[pr.projectNumber ? `No. ${pr.projectNumber}` : null, pr.storeName ? `Store: ${pr.storeName}` : null, `by ${pr.requestedByName}`].filter(Boolean).join(" · ")}
                           </div>
+                          {(pr.paymentMode || pr.payeeName || pr.paymentTerms || pr.paymentAccount) && (
+                            <div style={{ fontSize: 11.5, color: "#2d6a40", marginTop: 1 }}>
+                              💳 {[pr.paymentMode, pr.paymentTerms, pr.payeeName, pr.paymentAccount].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: "8px 10px", color: MUTE }}>{n} item{n === 1 ? "" : "s"}</td>
                         <td style={{ padding: "8px 10px", textAlign: "right", fontFamily: "var(--mono)", fontWeight: 700 }}>{pr.estTotal ? `${pr.currency} ${money(pr.estTotal)}` : "—"}</td>
@@ -130,6 +136,10 @@ function FormHeaderEditor({ pr, onClose, onSaved }) {
   const [projectNumber, setProjectNumber] = useState(pr.projectNumber || "");
   const [storeName, setStoreName] = useState(pr.storeName || "");
   const [checkedByName, setCheckedByName] = useState(pr.checkedByName || "");
+  const [paymentMode, setPaymentMode] = useState(pr.paymentMode || "");
+  const [paymentTerms, setPaymentTerms] = useState(pr.paymentTerms || "");
+  const [payeeName, setPayeeName] = useState(pr.payeeName || "");
+  const [paymentAccount, setPaymentAccount] = useState(pr.paymentAccount || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -138,7 +148,7 @@ function FormHeaderEditor({ pr, onClose, onSaved }) {
     try {
       const res = await fetch(`/api/purchase-requests/${pr.id}`, {
         method: "PATCH", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ projectName, projectNumber, storeName, checkedByName }),
+        body: JSON.stringify({ projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErr(d.error || "Could not save (only the person who raised it can edit, while it is pending)."); setBusy(false); return; }
@@ -152,6 +162,15 @@ function FormHeaderEditor({ pr, onClose, onSaved }) {
       <div><label style={lab}>Project number</label><input className="input" value={projectNumber} onChange={(e) => setProjectNumber(e.target.value)} /></div>
       <div><label style={lab}>Store name</label><input className="input" value={storeName} onChange={(e) => setStoreName(e.target.value)} /></div>
       <div><label style={lab}>Checked by</label><input className="input" value={checkedByName} onChange={(e) => setCheckedByName(e.target.value)} placeholder="Name of who checks it" /></div>
+      <div style={{ gridColumn: "1 / -1", fontWeight: 800, fontSize: 12.5, color: INK, marginTop: 4 }}>Payment details</div>
+      <div><label style={lab}>Payment mode</label>
+        <select className="input" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+          {PAY_MODES.map((m) => <option key={m} value={m}>{m || "—"}</option>)}
+        </select>
+      </div>
+      <div><label style={lab}>Payment terms</label><input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. On delivery, 30 days" /></div>
+      <div><label style={lab}>Payee / supplier</label><input className="input" value={payeeName} onChange={(e) => setPayeeName(e.target.value)} placeholder="Who gets paid" /></div>
+      <div><label style={lab}>Account / Paybill</label><input className="input" value={paymentAccount} onChange={(e) => setPaymentAccount(e.target.value)} placeholder="Bank & A/C or M-Pesa paybill / till" /></div>
       {err && <div className="err" style={{ gridColumn: "1 / -1" }}>{err}</div>}
       <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
@@ -167,6 +186,10 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
   const [projectNumber, setProjectNumber] = useState("");
   const [storeName, setStoreName] = useState("");
   const [checkedByName, setCheckedByName] = useState("");
+  const [paymentMode, setPaymentMode] = useState("");
+  const [paymentTerms, setPaymentTerms] = useState("");
+  const [payeeName, setPayeeName] = useState("");
+  const [paymentAccount, setPaymentAccount] = useState("");
   const [title, setTitle] = useState("");
   const [requiredBy, setRequiredBy] = useState("");
   const [items, setItems] = useState([emptyItem()]);
@@ -185,7 +208,7 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, projectName, projectNumber, storeName, checkedByName, requiredBy, items: clean }),
+        body: JSON.stringify({ title, projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount, requiredBy, items: clean }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -209,6 +232,15 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
           <div><label style={lab}>Checked by (optional)</label><input className="input" value={checkedByName} onChange={(e) => setCheckedByName(e.target.value)} placeholder="Name" /></div>
           <div className="col-full"><label style={lab}>Summary (optional)</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Short summary of what is needed" /></div>
           <div><label style={lab}>Needed by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
+          <div className="col-full" style={{ fontWeight: 800, fontSize: 12.5, color: INK, marginTop: 4 }}>Payment details</div>
+          <div><label style={lab}>Payment mode</label>
+            <select className="input" value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+              {PAY_MODES.map((m) => <option key={m} value={m}>{m || "—"}</option>)}
+            </select>
+          </div>
+          <div><label style={lab}>Payment terms</label><input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. On delivery, 30 days" /></div>
+          <div><label style={lab}>Payee / supplier</label><input className="input" value={payeeName} onChange={(e) => setPayeeName(e.target.value)} placeholder="Who gets paid" /></div>
+          <div><label style={lab}>Account / Paybill</label><input className="input" value={paymentAccount} onChange={(e) => setPaymentAccount(e.target.value)} placeholder="Bank & A/C or M-Pesa paybill / till" /></div>
         </div>
 
         <label style={{ ...lab, marginTop: 14 }}>Items requisitioned</label>

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { attendanceVisibility } from "@/lib/attendanceScope";
-import { SHIFT_WINDOW_MIN, QUARTER_MIN } from "@/lib/attendanceShifts";
+import { SHIFT_WINDOW_MIN, QUARTER_MIN, shiftLabelForTime } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,13 +81,12 @@ export async function POST(req) {
   const lastWin = windows[windows.length - 1];
   const startsNewWindow = type === "IN" && (!lastWin || whenMs - lastWin.startMs > WINDOW_MS);
 
-  // Shift label: the manager's choice, else DAY for the first shift of the day
-  // and NIGHT for a later one; a mid-shift re-clock inherits its shift's label.
-  let shift = String(body.shift || "").toUpperCase();
-  if (shift !== "DAY" && shift !== "NIGHT") shift = "";
-  if (type === "IN" && !shift) {
-    if (startsNewWindow) shift = windows.length === 0 ? "DAY" : "NIGHT";
-    else shift = lastWin?.shift || "DAY";
+  // Shift is set by the clock-in TIME — a day shift starts in the day, a night
+  // shift at night (the manager no longer picks). A mid-shift re-clock keeps its
+  // shift's label.
+  let shift = "";
+  if (type === "IN") {
+    shift = !startsNewWindow && lastWin?.shift ? lastWin.shift : shiftLabelForTime(when);
   }
 
   // A second (double) shift in a day needs Managing Director approval: flag this

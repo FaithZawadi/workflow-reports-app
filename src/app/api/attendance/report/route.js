@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Kenya is UTC+3 with no DST, so day boundaries are a fixed offset.
 const EAT = "+03:00";
 const dayOf = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-const hhmm = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", minute: "2-digit" });
+const hhmm = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Africa/Nairobi", hour: "numeric", minute: "2-digit", hour12: true });
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00" + EAT); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // The inclusive [from, to] day range (YYYY-MM-DD) for a period anchored on `date`.

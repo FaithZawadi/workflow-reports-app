@@ -895,6 +895,11 @@ model PurchaseRequest {
   projectNumber     String?
   storeName         String?
   checkedByName     String?
+  // How the requested items are to be paid for (shown on the MRF form & PDF).
+  paymentMode       String? // Cash | Cheque | Bank transfer | M-Pesa | ...
+  paymentTerms      String? // e.g. On delivery, 30 days
+  payeeName         String? // who is paid (supplier / payee)
+  paymentAccount    String? // bank & account no, or M-Pesa paybill / till
   items             Json? // [{ description, qty, unit, estUnitPrice }]
   suggestedSupplier String?
   requiredBy        DateTime?
