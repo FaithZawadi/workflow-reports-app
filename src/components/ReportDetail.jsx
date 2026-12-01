@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { PaperCard, SectionBar, Pill } from "./ui";
 import Lightbox from "./Lightbox";
+import PdfPreview from "./PdfPreview";
 import { templateByCode, isSingleApproval } from "@/lib/templates";
 import { defaultStates, colorFor } from "./CheckItem";
 import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
@@ -13,6 +14,7 @@ export default function ReportDetail({ serial, profile }) {
   const [reviewers, setReviewers] = useState(null);
   const [canEditReport, setCanEditReport] = useState(false);
   const [lightbox, setLightbox] = useState(null); // index of the open photo, or null
+  const [pdfPreview, setPdfPreview] = useState(null); // attachment being previewed
   const [err, setErr] = useState("");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -303,6 +305,8 @@ export default function ReportDetail({ serial, profile }) {
                 <span style={{ fontSize: 18 }}>📄</span>
                 <span style={{ flex: 1, fontSize: 13, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
                 <span style={{ fontSize: 11, color: MUTE }}>{a.size ? `${(a.size / 1024 / 1024).toFixed(1)} MB` : "PDF"}</span>
+                <button className="btn" onClick={() => setPdfPreview(a)} style={{ fontSize: 11.5, padding: "4px 9px" }}>👁 View</button>
+                <a className="btn" href={`/api/reports/${serial}/attachments/${a.id}?download=1`} style={{ fontSize: 11.5, padding: "4px 9px", textDecoration: "none" }}>⬇</a>
               </div>
             ))}
           </div>
@@ -340,6 +344,14 @@ export default function ReportDetail({ serial, profile }) {
         )}
         {lightbox != null && (
           <Lightbox photos={rep.photos} index={lightbox} onClose={() => setLightbox(null)} />
+        )}
+        {pdfPreview && (
+          <PdfPreview
+            url={`/api/reports/${serial}/attachments/${pdfPreview.id}`}
+            downloadUrl={`/api/reports/${serial}/attachments/${pdfPreview.id}?download=1`}
+            title={pdfPreview.name || "Attachment"}
+            onClose={() => setPdfPreview(null)}
+          />
         )}
 
         {/* trail — each action clearly badged (created / approved / rejected) */}
