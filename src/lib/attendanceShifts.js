@@ -28,6 +28,14 @@ export const HALF_MIN = 4 * 60;          // 240: reach this → full shift; betw
 // 05:00 up to 17:00 is a DAY shift, otherwise a NIGHT shift.
 export const DAY_START_HOUR = 5;
 export const NIGHT_START_HOUR = 17;
+
+// The new shift rules — half/full tiers and Managing Director approval for short
+// & double shifts — take effect on this date (Africa/Nairobi). Shifts clocked
+// BEFORE it keep the old behaviour: each shift worked counts as one full shift,
+// with no half-shifts and no approval holds, so already-recorded attendance is
+// not re-valued retroactively.
+export const SHIFT_RULES_START = "2026-12-02";
+const nairobiDate = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date(ms));
 export function shiftLabelForTime(at) {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", hourCycle: "h23" }).format(new Date(at)));
   return h >= DAY_START_HOUR && h < NIGHT_START_HOUR ? "DAY" : "NIGHT";
@@ -35,7 +43,7 @@ export function shiftLabelForTime(at) {
 
 // Group a worker's events (normally one day) into shift windows and value each
 // one. Returns shift tallies, payable units, per-shift detail and worked minutes.
-export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN } = {}) {
+export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN, rulesStart = SHIFT_RULES_START } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
   const wMs = windowMin * 60000;
 
@@ -77,6 +85,14 @@ export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = Q
   const details = [];
   windows.forEach((w, i) => {
     const label = w.shift || (i === 0 ? "DAY" : "NIGHT");
+    // Before the rules start date, every shift worked is one full shift (old
+    // behaviour) — no half-shifts, no approval holds — so historical attendance
+    // reads exactly as it was recorded.
+    if (nairobiDate(w.startMs) < rulesStart) {
+      full += 1; units += 1;
+      details.push({ label, tier: "full", units: 1, open: false, reason: null });
+      return;
+    }
     // How long until the final clock-out, from the clock-in.
     let endMs, winOpen = false;
     if (w.lastType === "OUT") endMs = w.lastOutMs;

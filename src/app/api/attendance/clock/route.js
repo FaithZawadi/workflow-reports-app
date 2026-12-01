@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { attendanceVisibility } from "@/lib/attendanceScope";
-import { SHIFT_WINDOW_MIN, QUARTER_MIN, shiftLabelForTime } from "@/lib/attendanceShifts";
+import { SHIFT_WINDOW_MIN, QUARTER_MIN, shiftLabelForTime, SHIFT_RULES_START } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,10 +89,14 @@ export async function POST(req) {
     shift = !startsNewWindow && lastWin?.shift ? lastWin.shift : shiftLabelForTime(when);
   }
 
+  // The short/double-shift approval rules only apply from the rules start date;
+  // shifts clocked before it are recorded as-is (no approval holds).
+  const newRules = dayStr >= SHIFT_RULES_START;
+
   // A second (double) shift in a day needs Managing Director approval: flag this
   // clock-in as PENDING when it opens a new shift window and one already exists.
   let approvalStatus = null, approvalReason = null;
-  if (type === "IN" && startsNewWindow && windows.length >= 1) {
+  if (newRules && type === "IN" && startsNewWindow && windows.length >= 1) {
     approvalStatus = "PENDING";
     approvalReason = "DOUBLE";
   }
@@ -122,7 +126,7 @@ export async function POST(req) {
   // shift's opening clock-in, unless it is already flagged/decided).
   let pendingApproval = !!approvalStatus;
   let pendingReason = approvalReason;
-  if (type === "OUT" && lastWin && whenMs - lastWin.startMs <= QUARTER_MS) {
+  if (newRules && type === "OUT" && lastWin && whenMs - lastWin.startMs <= QUARTER_MS) {
     const startEv = todays.find((e) => e.id === lastWin.startId);
     if (startEv && !startEv.approvalStatus) {
       await prisma.clockEvent.update({ where: { id: lastWin.startId }, data: { approvalStatus: "PENDING", approvalReason: "SHORT" } });
