@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { attendanceVisibility } from "@/lib/attendanceScope";
+import { SHIFT_WINDOW_MIN, QUARTER_MIN } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,20 +39,6 @@ export async function POST(req) {
   let type = String(body.type || "").toUpperCase();
   if (type !== "IN" && type !== "OUT") type = last === "IN" ? "OUT" : "IN";
 
-  // Which shift this clock-in belongs to. The manager states it at the station;
-  // if they don't, the first clock-in of the (Nairobi) day is the DAY shift and
-  // any later one is the NIGHT shift. Only meaningful on a clock-IN.
-  let shift = String(body.shift || "").toUpperCase();
-  if (shift !== "DAY" && shift !== "NIGHT") shift = "";
-  if (type === "IN" && !shift) {
-    const when = body.at && !Number.isNaN(new Date(body.at).getTime()) ? new Date(body.at) : new Date();
-    const dayStr = when.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-    const dayStart = new Date(dayStr + "T00:00:00+03:00");
-    const dayEnd = new Date(dayStr + "T23:59:59.999+03:00");
-    const priorIns = await prisma.clockEvent.count({ where: { workerId: worker.id, type: "IN", at: { gte: dayStart, lte: dayEnd } } });
-    shift = priorIns === 0 ? "DAY" : "NIGHT";
-  }
-
   const selfie = isImg(body.selfie) ? body.selfie : null;
   if (selfie && selfie.length > MAX_IMG) return Response.json({ error: "The selfie is too large." }, { status: 413 });
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
@@ -64,6 +51,51 @@ export async function POST(req) {
     const t = new Date(body.at);
     const ms = t.getTime();
     if (Number.isFinite(ms) && ms <= Date.now() + 120000 && ms >= Date.now() - 30 * 86400000) at = t;
+  }
+  const when = at || new Date();
+  const whenMs = when.getTime();
+
+  // This worker's punches for the same (Nairobi) day — used to label the shift,
+  // detect a second/double shift, and detect a too-short shift.
+  const dayStr = when.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const dayStart = new Date(dayStr + "T00:00:00+03:00");
+  const dayEnd = new Date(dayStr + "T23:59:59.999+03:00");
+  const todays = await prisma.clockEvent.findMany({
+    where: { workerId: worker.id, at: { gte: dayStart, lte: dayEnd } },
+    orderBy: { at: "asc" },
+    select: { id: true, type: true, at: true, shift: true, approvalStatus: true },
+  });
+
+  const WINDOW_MS = SHIFT_WINDOW_MIN * 60000; // a new shift needs a clock-in >10h after the last shift start
+  const QUARTER_MS = QUARTER_MIN * 60000;     // clock-out within this → short shift → MD approval
+  // Build the existing shift windows for today (10h rule) from clock-ins.
+  const windows = [];
+  for (const e of todays) {
+    if (e.type === "IN") {
+      const t = new Date(e.at).getTime();
+      const cur = windows[windows.length - 1];
+      if (!cur || t - cur.startMs > WINDOW_MS) windows.push({ startMs: t, startId: e.id, shift: e.shift || null });
+      else cur.lastInMs = t;
+    }
+  }
+  const lastWin = windows[windows.length - 1];
+  const startsNewWindow = type === "IN" && (!lastWin || whenMs - lastWin.startMs > WINDOW_MS);
+
+  // Shift label: the manager's choice, else DAY for the first shift of the day
+  // and NIGHT for a later one; a mid-shift re-clock inherits its shift's label.
+  let shift = String(body.shift || "").toUpperCase();
+  if (shift !== "DAY" && shift !== "NIGHT") shift = "";
+  if (type === "IN" && !shift) {
+    if (startsNewWindow) shift = windows.length === 0 ? "DAY" : "NIGHT";
+    else shift = lastWin?.shift || "DAY";
+  }
+
+  // A second (double) shift in a day needs Managing Director approval: flag this
+  // clock-in as PENDING when it opens a new shift window and one already exists.
+  let approvalStatus = null, approvalReason = null;
+  if (type === "IN" && startsNewWindow && windows.length >= 1) {
+    approvalStatus = "PENDING";
+    approvalReason = "DOUBLE";
   }
 
   const event = await prisma.clockEvent.create({
@@ -81,8 +113,26 @@ export async function POST(req) {
       deviceLabel: String(body.deviceLabel || "").trim().slice(0, 80) || null,
       site: String(body.site || "").trim().slice(0, 120) || null,
       shift: shift || null,
+      approvalStatus,
+      approvalReason,
     },
   });
 
-  return Response.json({ ok: true, type: event.type, at: event.at, workerName: worker.name, shift: event.shift });
+  // A clock-out within the first quarter (2h) of the shift's clock-in makes it a
+  // short shift → hold the whole shift for Managing Director approval (flag the
+  // shift's opening clock-in, unless it is already flagged/decided).
+  let pendingApproval = !!approvalStatus;
+  let pendingReason = approvalReason;
+  if (type === "OUT" && lastWin && whenMs - lastWin.startMs <= QUARTER_MS) {
+    const startEv = todays.find((e) => e.id === lastWin.startId);
+    if (startEv && !startEv.approvalStatus) {
+      await prisma.clockEvent.update({ where: { id: lastWin.startId }, data: { approvalStatus: "PENDING", approvalReason: "SHORT" } });
+      pendingApproval = true;
+      pendingReason = "SHORT";
+    } else if (startEv && startEv.approvalStatus === "PENDING") {
+      pendingApproval = true;
+    }
+  }
+
+  return Response.json({ ok: true, type: event.type, at: event.at, workerName: worker.name, shift: event.shift, pendingApproval, approvalReason: pendingReason });
 }

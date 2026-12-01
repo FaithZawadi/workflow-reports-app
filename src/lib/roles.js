@@ -121,8 +121,13 @@ export const canApproveQuotes = (input) => intersects(input, QUOTE_APPROVER_ROLE
 // Attendance / clocking is run by a manager (a registered workflow user). Only
 // these roles may open the clocking station, register workers, and see the
 // attendance reports. The workers who clock in/out are NOT system users.
-export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER"];
+export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "MANAGING_DIRECTOR"];
 export const canManageAttendance = (input) => intersects(input, ATTENDANCE_MANAGER_ROLES);
+
+// A short shift (clock-out within the first quarter) is held until the Managing
+// Director approves it. The MD (and admin as backstop) can approve or reject.
+export const RECLOCK_APPROVER_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const canApproveShift = (input) => intersects(input, RECLOCK_APPROVER_ROLES);
 
 // Single-office executive roles: exactly one active person may hold each at a
 // time. Assigning one to a new user reassigns it away from the current holder.

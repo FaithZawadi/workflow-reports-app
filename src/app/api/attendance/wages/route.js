@@ -46,7 +46,7 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 20000,
-    select: { workerId: true, type: true, site: true, at: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
+    select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
   });
 
   // Group every clock event by worker + day, then count the shifts worked that
@@ -70,8 +70,7 @@ export async function GET(req) {
     byDay.get(key).events.push(e);
   }
   const rows = Array.from(byDay.values()).map((r) => {
-    const { shifts } = shiftsFor(r.events);
-    const sh = Math.max(1, shifts); // present that day = at least one shift
+    const s = shiftsFor(r.events);
     return {
       date: r.date,
       workerName: r.workerName,
@@ -79,23 +78,28 @@ export async function GET(req) {
       phone: r.phone,
       site: r.site,
       rate: r.rate,
-      shifts: sh,
-      pay: r.rate == null ? null : sh * Number(r.rate),
+      full: s.full,
+      half: s.half,
+      pending: s.pending,
+      units: s.units, // payable units = full + ½·half
+      pay: r.rate == null ? null : s.units * Number(r.rate),
     };
   }).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
   const total = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
   const workerDays = rows.length;
-  const totalShifts = rows.reduce((s, r) => s + r.shifts, 0);
+  const totalUnits = rows.reduce((s, r) => s + r.units, 0);
+  const totalPending = rows.reduce((s, r) => s + r.pending, 0);
   const unset = rows.filter((r) => r.rate == null).length;
 
   if (csv) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Shifts", "Rate/shift", "Pay"]];
-    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.shifts, r.rate == null ? "" : r.rate, r.pay == null ? "" : r.pay]);
+    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Full", "Half", "Pending", "Units", "Rate/shift", "Pay"]];
+    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.full, r.half, r.pending, r.units, r.rate == null ? "" : r.rate, r.pay == null ? "" : r.pay]);
     out.push([]);
-    out.push(["", "", "", "", "", "Worker-days", workerDays, ""]);
-    out.push(["", "", "", "", "", "Total shifts", totalShifts, ""]);
-    out.push(["", "", "", "", "", "Total pay", "", total]);
+    out.push(["", "", "", "", "", "", "", "Worker-days", workerDays, "", ""]);
+    out.push(["", "", "", "", "", "", "", "Pending", totalPending, "", ""]);
+    out.push(["", "", "", "", "", "", "", "Total units", totalUnits, "", ""]);
+    out.push(["", "", "", "", "", "", "", "Total pay", "", "", total]);
     const body = out.map((r) => r.map(esc).join(",")).join("\n");
     return new Response(body, {
       status: 200,
@@ -107,5 +111,5 @@ export async function GET(req) {
     });
   }
 
-  return Response.json({ rows, total, workerDays, totalShifts, unset });
+  return Response.json({ rows, total, workerDays, totalUnits, totalPending, unset });
 }

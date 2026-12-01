@@ -1,61 +1,104 @@
 // Shift accounting for casual workers.
 //
-// A "shift" is one clock-IN → clock-OUT pair. A casual who clocks in and out
-// twice in a day has worked TWO shifts and is paid for two. To avoid counting a
-// short break (clock out, then back in a few minutes later) as a second shift,
-// consecutive pairs separated by a gap of at most BREAK_MERGE_MIN are treated
-// as one shift. A clock-in with no matching clock-out is auto-closed
-// AUTO_OUT_MIN after the clock-in (capped at now) so an unclosed punch still
-// counts as one worked shift without running away.
+// A shift is a window that starts when a worker clocks in and runs up to 10
+// hours. Extra clock in/outs within the window are the SAME shift (step-outs,
+// mini re-clocks). A new shift begins only when a worker clocks in MORE than 10
+// hours after the current shift started (a day shift and then a night shift).
+//
+// How much a shift is worth depends on when the worker FINALLY clocks out,
+// measured from when they clocked in (shifts can start late, so there is no
+// fixed schedule — the clock-in is the start):
+//   • clock out within the first quarter (2h)  -> too short: held for Managing
+//     Director approval. Counts as nothing until approved (approve = half shift,
+//     reject = discarded).
+//   • clock out before the halfway point (2h–4h) -> HALF shift (½ rate).
+//   • reach the halfway point or later (≥ 4h)     -> FULL shift (full rate),
+//     even if they clock out before the full 8–10h ("a shift is a shift if not
+//     interrupted before half").
+// Step-outs that return are not interruptions — only the final clock-out
+// decides the tier. A worker who never clocks out is auto-closed 10h after
+// clock-in and credited a full shift.
 
-export const AUTO_OUT_MIN = 8 * 60; // auto clock-out 8h after an unclosed clock-in
-export const BREAK_MERGE_MIN = 20; // a gap this short between pairs is a break, not a new shift
+export const SHIFT_WINDOW_MIN = 10 * 60; // 600: a new shift needs a clock-in >10h after the last shift start
+export const QUARTER_MIN = 2 * 60;       // 120: clock out within this → Managing Director approval
+export const HALF_MIN = 4 * 60;          // 240: reach this → full shift; between QUARTER and HALF → half shift
 
-// Pair a worker's IN→OUT events for a single day and return the shift count,
-// worked minutes (breaks excluded), and the day's boundary times.
-export function shiftsFor(events, { autoOutMin = AUTO_OUT_MIN, breakMergeMin = BREAK_MERGE_MIN } = {}) {
+// Group a worker's events (normally one day) into shift windows and value each
+// one. Returns shift tallies, payable units, per-shift detail and worked minutes.
+export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
-  let openIn = null, openShift = null, minutes = 0, firstIn = null, lastOut = null, open = false, autoOut = null;
-  const pairs = []; // { inMs, outMs, shift } for each completed (or auto-closed) pair, in time order
+  const wMs = windowMin * 60000;
+
+  let firstIn = null, lastOut = null, openIn = null, minutes = 0;
+  const windows = []; // { startMs, startAt, shift, approvalStatus, lastType, lastOutMs }
 
   for (const e of sorted) {
+    const t = new Date(e.at).getTime();
     if (e.type === "IN") {
       if (!firstIn) firstIn = e.at;
-      if (openIn == null) { openIn = e.at; openShift = e.shift || null; } // ignore a repeat IN while already clocked in
+      const cur = windows[windows.length - 1];
+      if (!cur || t - cur.startMs > wMs) {
+        windows.push({ startMs: t, startAt: e.at, shift: e.shift || null, approvalStatus: e.approvalStatus || null, approvalReason: e.approvalReason || null, lastType: "IN", lastOutMs: null });
+      } else {
+        cur.lastType = "IN";
+      }
+      if (openIn == null) openIn = t;
     } else if (e.type === "OUT") {
       lastOut = e.at;
+      const cur = windows[windows.length - 1];
+      if (cur) { cur.lastType = "OUT"; cur.lastOutMs = t; }
       if (openIn != null) {
-        const inMs = new Date(openIn).getTime();
-        const outMs = new Date(e.at).getTime();
-        const m = (outMs - inMs) / 60000;
-        if (m > 0) { minutes += Math.min(m, 1440); pairs.push({ inMs, outMs, shift: openShift }); }
-        openIn = null; openShift = null;
+        const m = (t - openIn) / 60000;
+        if (m > 0) minutes += Math.min(m, windowMin);
+        openIn = null;
       }
     }
   }
-
-  // An unclosed final clock-in is auto-closed 8h later (never past now).
+  let open = false, autoOut = null;
   if (openIn != null) {
     open = true;
-    const inMs = new Date(openIn).getTime();
-    const endMs = Math.min(inMs + autoOutMin * 60000, Date.now());
-    const m = (endMs - inMs) / 60000;
-    if (m > 0) { minutes += Math.min(m, autoOutMin); pairs.push({ inMs, outMs: endMs, shift: openShift }); }
-    autoOut = new Date(inMs + autoOutMin * 60000).toISOString();
+    const endMs = Math.min(openIn + wMs, Date.now());
+    const m = (endMs - openIn) / 60000;
+    if (m > 0) minutes += Math.min(m, windowMin);
+    autoOut = new Date(openIn + wMs).toISOString();
   }
 
-  // Count shifts: one per pair, but merge a pair that starts within breakMergeMin
-  // of the previous pair's end (a short break within the same shift). Collect the
-  // DAY/NIGHT label of each counted shift (falling back to order: 1st=DAY, 2nd=NIGHT).
-  let shifts = 0;
-  const labels = [];
-  for (let i = 0; i < pairs.length; i++) {
-    const isNew = i === 0 || (pairs[i].inMs - pairs[i - 1].outMs) / 60000 > breakMergeMin;
-    if (isNew) {
-      shifts += 1;
-      labels.push(pairs[i].shift || (shifts === 1 ? "DAY" : "NIGHT"));
+  let full = 0, half = 0, pending = 0, units = 0;
+  const details = [];
+  windows.forEach((w, i) => {
+    const label = w.shift || (i === 0 ? "DAY" : "NIGHT");
+    // How long until the final clock-out, from the clock-in.
+    let endMs, winOpen = false;
+    if (w.lastType === "OUT") endMs = w.lastOutMs;
+    else { winOpen = true; endMs = Math.min(w.startMs + wMs, Date.now()); } // still clocked in
+    const dur = (endMs - w.startMs) / 60000;
+    const durTier = dur >= halfMin ? "full" : (dur >= quarterMin ? "half" : (winOpen ? "inprogress" : "half"));
+
+    let tier, u = 0;
+    if (w.approvalStatus === "PENDING") { tier = "pending"; pending += 1; }
+    else if (w.approvalStatus === "REJECTED") { tier = "rejected"; }
+    else if (w.approvalStatus === "APPROVED") {
+      // Approved — value it like a normal shift by its worked length (so an
+      // approved double shift worked in full pays a full shift; a short one half).
+      tier = durTier === "full" ? "full" : "half";
+      if (tier === "full") { full += 1; u = 1; } else { half += 1; u = 0.5; }
+    } else {
+      tier = durTier;
+      if (tier === "full") { full += 1; u = 1; }
+      else if (tier === "half") { half += 1; u = 0.5; }
+      // "inprogress" → u stays 0
     }
-  }
+    units += u;
+    details.push({ label, tier, units: u, open: winOpen, reason: w.approvalReason || null });
+  });
 
-  return { shifts, labels, minutes: Math.max(0, Math.round(minutes)), firstIn, lastOut, open, autoOut };
+  return {
+    full, half, pending,
+    units,                                   // payable units = full + ½·half
+    shifts: full,                            // "shifts" (full shifts) — halves are counted separately
+    labels: details.filter((d) => d.tier === "full" || d.tier === "half").map((d) => d.label),
+    details,
+    minutes: Math.max(0, Math.round(minutes)),
+    firstIn, lastOut, open, autoOut,
+  };
 }

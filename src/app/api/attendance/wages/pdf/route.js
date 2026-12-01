@@ -49,7 +49,7 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 50000,
-    select: { workerId: true, type: true, site: true, at: true, worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true } } },
+    select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true } } },
   });
 
   // Group events by worker, then by day; a day's shifts come from paired punches.
@@ -72,18 +72,19 @@ export async function GET(req) {
   }
 
   const rows = [];
-  let totDays = 0, totShifts = 0, totPay = 0, unset = 0;
+  let totDays = 0, totUnits = 0, totPending = 0, totPay = 0, unset = 0;
   for (const w of byWorker.values()) {
-    let days = 0, shifts = 0;
+    let days = 0, units = 0, full = 0, half = 0, pending = 0;
     for (const evs of w.days.values()) {
-      const sh = Math.max(1, shiftsFor(evs).shifts); // present that day = at least one shift
+      const s = shiftsFor(evs);
       days += 1;
-      shifts += sh;
+      units += s.units; full += s.full; half += s.half; pending += s.pending;
     }
-    const pay = w.rate == null ? null : shifts * Number(w.rate);
-    rows.push({ workerName: w.workerName, jobTitle: w.jobTitle, phone: w.phone, site: w.site, days, shifts, rate: w.rate, pay });
+    const pay = w.rate == null ? null : units * Number(w.rate);
+    rows.push({ workerName: w.workerName, jobTitle: w.jobTitle, phone: w.phone, site: w.site, days, units, full, half, pending, rate: w.rate, pay });
     totDays += days;
-    totShifts += shifts;
+    totUnits += units;
+    totPending += pending;
     if (pay == null) unset += 1; else totPay += pay;
   }
   rows.sort((a, b) => a.workerName.localeCompare(b.workerName));
@@ -97,7 +98,7 @@ export async function GET(req) {
   const buffer = await renderToBuffer(
     React.createElement(AttendanceWagesDocument, {
       rows,
-      totals: { days: totDays, shifts: totShifts, pay: totPay, unset },
+      totals: { days: totDays, units: totUnits, pending: totPending, pay: totPay, unset },
       rangeLabel,
       filterLabel,
       generatedByName: user.name || user.email,

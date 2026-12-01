@@ -1,9 +1,11 @@
 import { rolesOf } from "@/lib/roles";
 
-// Attendance visibility: an ADMIN sees every registered worker; any other
-// manager sees ONLY the workers they themselves registered.
+// Attendance visibility: an ADMIN or the MANAGING DIRECTOR sees every registered
+// worker (the MD is oversight and approves short shifts); any other manager sees
+// ONLY the workers they themselves registered.
 export function attendanceVisibility(user) {
-  return { admin: rolesOf(user).includes("ADMIN"), myId: user?.sub || "__none__" };
+  const roles = rolesOf(user);
+  return { admin: roles.includes("ADMIN") || roles.includes("MANAGING_DIRECTOR"), myId: user?.sub || "__none__" };
 }
 
 // A Prisma Worker `where` fragment scoped to what this user may see, optionally

@@ -78,6 +78,8 @@ export async function GET(req) {
     site: e.site || null,
     type: e.type,
     shift: e.shift || null,
+    approvalStatus: e.approvalStatus || null,
+    approvalReason: e.approvalReason || null,
     at: e.at,
     matched: e.matched,
     matchScore: e.matchScore,

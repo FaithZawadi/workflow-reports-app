@@ -7,9 +7,23 @@ import { GOLD, COAL, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const daysAgoStr = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 const money = (n) => (n == null || n === "" ? null : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+// Shift units: a full shift = 1, a half = 0.5 — show "2" or "1.5".
+const fmtUnits = (u) => (Number.isInteger(Number(u)) ? String(Number(u)) : Number(u).toFixed(1));
 
 export default function AttendanceAdmin() {
   const [tab, setTab] = useState("log");
+  // Can this user approve shifts (Managing Director / admin)? Probe the endpoint;
+  // 200 → show the Approvals tab with the pending count, 403 → hide it.
+  const [canApprove, setCanApprove] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const refreshPending = useCallback(() => {
+    fetch("/api/attendance/approvals").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setCanApprove(true); setPendingCount(d.count || 0); } }).catch(() => {});
+  }, []);
+  useEffect(() => { refreshPending(); }, [refreshPending]);
+
+  const tabs = [["log", "Clock log"], ["report", "Clocking report"], ["workers", "Workers"], ["wages", "Daily wages"]];
+  if (canApprove) tabs.push(["approvals", "Approvals"]);
+
   return (
     <div>
       <PaperCard>
@@ -24,15 +38,64 @@ export default function AttendanceAdmin() {
         <p className="muted" style={{ fontSize: 13 }}>
           Workers clock in/out on the manager’s phone at the clocking station. They are registered once (name + photo) and are not system users.
         </p>
-        <div style={{ display: "flex", gap: 6, marginTop: 10, borderBottom: "1px solid #e6e0d2" }}>
-          {[["log", "Clock log"], ["report", "Clocking report"], ["workers", "Workers"], ["wages", "Daily wages"]].map(([k, label]) => (
+        <div style={{ display: "flex", gap: 6, marginTop: 10, borderBottom: "1px solid #e6e0d2", flexWrap: "wrap" }}>
+          {tabs.map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)} style={{ background: "none", border: 0, borderBottom: tab === k ? `2px solid ${GOLD}` : "2px solid transparent", color: tab === k ? INK : MUTE, fontWeight: 800, fontSize: 13, padding: "8px 10px", cursor: "pointer" }}>
-              {label}
+              {label}{k === "approvals" && pendingCount > 0 ? <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 900, background: FAIL, color: "#fff", borderRadius: 999, padding: "1px 7px" }}>{pendingCount}</span> : null}
             </button>
           ))}
         </div>
-        {tab === "log" ? <ClockLog /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : <WagesReport />}
+        {tab === "log" ? <ClockLog /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : tab === "approvals" ? <Approvals onChange={refreshPending} /> : <WagesReport />}
       </PaperCard>
+    </div>
+  );
+}
+
+// Managing Director / admin: shifts held for approval (short or double shifts).
+function Approvals({ onChange }) {
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState("");
+  const load = useCallback(async () => {
+    setBusy(true);
+    try { const r = await fetch("/api/attendance/approvals"); const d = await r.json(); if (r.ok) setRows(d.pending || []); } catch {}
+    setBusy(false);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const decide = async (id, decision) => {
+    setActing(id + decision);
+    try {
+      const r = await fetch("/api/attendance/approvals", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, decision }) });
+      if (r.ok) { setRows((rs) => rs.filter((x) => x.id !== id)); onChange && onChange(); }
+    } catch {}
+    setActing("");
+  };
+
+  const td = { fontSize: 13, padding: "9px 8px", borderBottom: "1px solid #f0ebe0", verticalAlign: "middle" };
+  const reasonLabel = (x) => x.reason === "DOUBLE" ? "Double shift (2nd shift in a day)" : x.reason === "SHORT" ? "Short shift (clocked out in first 2h)" : "Review";
+  const when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <div style={{ marginTop: 12 }}>
+      <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Shifts needing your approval before they count toward pay: a shift where the worker clocked out within the first quarter (2h), and any second/double shift in a day. <b>Approve</b> to count it (short shifts pay a half shift, double shifts pay by hours worked), <b>Reject</b> to discard it.</p>
+      {rows.length === 0 && !busy && <div style={{ fontSize: 13, padding: 14, textAlign: "center", color: MUTE, background: "#f7f4ec", borderRadius: 10 }}>✓ Nothing waiting for approval.</div>}
+      {rows.map((x) => (
+        <div key={x.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", border: "1px solid #ecd9b0", background: "#fffdf7", borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <div style={{ fontWeight: 800, color: INK }}>{x.workerName}{x.jobTitle ? <span style={{ color: MUTE, fontWeight: 400 }}> · {x.jobTitle}</span> : ""}</div>
+            <div style={{ fontSize: 12, color: MUTE, marginTop: 2 }}>
+              <span style={{ fontWeight: 800, color: x.reason === "DOUBLE" ? "#6b4ea0" : "#a86a1a" }}>{x.shift === "NIGHT" ? "🌙 Night" : "☀️ Day"} · {reasonLabel(x)}</span>
+            </div>
+            <div style={{ fontSize: 11.5, color: MUTE, marginTop: 2 }}>{when(x.at)}{x.site ? ` · ${x.site}` : ""}{x.byManagerName ? ` · by ${x.byManagerName}` : ""}{x.rate != null ? ` · ${money(x.rate)}/shift` : ""}</div>
+          </div>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button onClick={() => decide(x.id, "APPROVE")} disabled={!!acting} style={{ border: 0, background: PASS, color: "#fff", fontWeight: 800, fontSize: 13, padding: "9px 16px", borderRadius: 10, cursor: "pointer", opacity: acting === x.id + "APPROVE" ? 0.6 : 1 }}>✓ Approve</button>
+            <button onClick={() => decide(x.id, "REJECT")} disabled={!!acting} style={{ border: "1px solid #e4b4ad", background: "#fff", color: FAIL, fontWeight: 800, fontSize: 13, padding: "9px 14px", borderRadius: 10, cursor: "pointer", opacity: acting === x.id + "REJECT" ? 0.6 : 1 }}>✗ Reject</button>
+          </div>
+        </div>
+      ))}
+      {busy && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Loading…</div>}
     </div>
   );
 }
@@ -118,7 +181,7 @@ function WagesReport() {
   const [registrars, setRegistrars] = useState([]);
   const [workerId, setWorkerId] = useState("");
   const [workers, setWorkers] = useState([]);
-  const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, totalShifts: 0, unset: 0 });
+  const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, totalUnits: 0, totalPending: 0, unset: 0 });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { fetch("/api/attendance/registrars").then((r) => (r.ok ? r.json() : { registrars: [] })).then((d) => setRegistrars(d.registrars || [])).catch(() => {}); }, []);
@@ -135,7 +198,7 @@ function WagesReport() {
       const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) });
       const r = await fetch(`/api/attendance/wages?${qs}`);
       const d = await r.json();
-      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, totalShifts: d.totalShifts || 0, unset: d.unset || 0 });
+      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, totalUnits: d.totalUnits || 0, totalPending: d.totalPending || 0, unset: d.unset || 0 });
     } catch {}
     setBusy(false);
   }, [from, to, site, registeredBy, workerId]);
@@ -186,13 +249,14 @@ function WagesReport() {
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <Stat label="Worker-days" value={data.workerDays} />
-        <Stat label="Shifts" value={data.totalShifts} />
+        <Stat label="Shifts (units)" value={fmtUnits(data.totalUnits)} />
+        {data.totalPending > 0 && <Stat label="Pending MD" value={data.totalPending} warn />}
         <Stat label="Total wages" value={money(data.total) || "0"} />
         {data.unset > 0 && <Stat label="No rate set" value={data.unset} warn />}
       </div>
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
-        Each clock-in→clock-out is one shift; a worker is paid their rate for every shift worked, so two shifts in a day pays twice. A short break (clock out then back in within 20 min) stays one shift. Workers with no rate set show a dash — set it under <b>Workers</b>.
+        A shift is 10 hours from clock-in; extra clock in/outs within that window are the same shift. A new shift starts only when a worker clocks in more than 10 hours after the shift began (e.g. a night shift). Pay = shifts worked × the rate, so two shifts in a day pays twice. Workers with no rate set show a dash — set it under <b>Workers</b>.
       </p>
 
       {data.rows.length === 0 && !busy && <div className="muted" style={{ fontSize: 13, padding: 12 }}>No attendance in this range.</div>}
@@ -200,15 +264,16 @@ function WagesReport() {
       <div style={{ overflowX: "auto" }}>
         {byDay.map(([date, rows]) => {
           const daySum = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
-          const dayShifts = rows.reduce((s, r) => s + (Number(r.shifts) || 0), 0);
+          const dayShifts = rows.reduce((s, r) => s + (Number(r.units) || 0), 0);
           return (
             <div key={date} style={{ marginBottom: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "4px 8px", background: "#faf7ef", borderRadius: 6, border: "1px solid #efe9db" }}>
                 <b style={{ fontSize: 13, color: INK }}>{dayLabel(date)}</b>
-                <span style={{ fontSize: 12.5, color: INK, fontWeight: 700 }}>{rows.length} worker{rows.length === 1 ? "" : "s"} · {dayShifts} shift{dayShifts === 1 ? "" : "s"} · {money(daySum) || "0"}</span>
+                <span style={{ fontSize: 12.5, color: INK, fontWeight: 700 }}>{rows.length} worker{rows.length === 1 ? "" : "s"} · {fmtUnits(dayShifts)} shift{dayShifts === 1 ? "" : "s"} · {money(daySum) || "0"}</span>
               </div>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
                 <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Pay</th></tr></thead>
+
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i}>
@@ -217,7 +282,7 @@ function WagesReport() {
                         <div style={{ fontSize: 11.5, marginTop: 1 }}>{r.phone ? <a href={`tel:${r.phone}`} style={{ color: "#2d6a40", textDecoration: "none", fontWeight: 700 }}>📱 {r.phone}</a> : <span style={{ color: MUTE }}>📱 no phone</span>}</div>
                       </td>
                       <td style={{ ...td, color: r.site ? INK : MUTE }}>{r.site || "—"}</td>
-                      <td style={{ ...td, textAlign: "center", fontWeight: r.shifts > 1 ? 800 : 400, color: r.shifts > 1 ? "#2d6a40" : INK }}>{r.shifts}{r.shifts > 1 ? "×" : ""}</td>
+                      <td style={{ ...td, textAlign: "center", fontWeight: r.units > 1 ? 800 : 400, color: r.units > 1 ? "#2d6a40" : INK }}>{fmtUnits(r.units)}{r.half ? <span style={{ color: MUTE, fontSize: 11 }}> ({r.full ? `${r.full}+` : ""}½{r.half > 1 ? `×${r.half}` : ""})</span> : ""}{r.pending ? <span title="pending MD approval" style={{ color: "#a86a1a" }}> ⏳{r.pending}</span> : ""}</td>
                       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", color: r.rate == null ? FAIL : MUTE }}>{r.rate == null ? "—" : money(r.rate)}</td>
                       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: r.pay == null ? FAIL : INK }}>{r.pay == null ? "—" : money(r.pay)}</td>
                     </tr>
@@ -233,14 +298,21 @@ function WagesReport() {
   );
 }
 
-// Small Day / Night chips for a worker's shifts on a given day.
-function ShiftChips({ labels }) {
-  if (!labels || !labels.length) return <span style={{ color: MUTE }}>—</span>;
+// Day / Night chips per shift, coloured by tier (full / half / pending / rejected).
+function ShiftChips({ details }) {
+  if (!details || !details.length) return <span style={{ color: MUTE }}>—</span>;
   return (
     <span style={{ display: "inline-flex", gap: 3, flexWrap: "wrap", justifyContent: "center" }}>
-      {labels.map((l, i) => {
-        const night = l === "NIGHT";
-        return <span key={i} style={{ fontSize: 10.5, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: night ? "#272233" : "#fcefc9", color: night ? "#cdbcf2" : "#8a6d00", whiteSpace: "nowrap" }}>{night ? "🌙 Night" : "☀️ Day"}</span>;
+      {details.map((d, i) => {
+        const night = d.label === "NIGHT";
+        const base = night ? "🌙" : "☀️";
+        let suffix = "", bg = night ? "#272233" : "#fcefc9", fg = night ? "#cdbcf2" : "#8a6d00";
+        if (d.tier === "half") { suffix = " ½"; }
+        else if (d.tier === "pending") { suffix = " ⏳"; bg = "#fdf3e6"; fg = "#a86a1a"; }
+        else if (d.tier === "rejected") { suffix = " ✗"; bg = "#fdecea"; fg = FAIL; }
+        else if (d.tier === "inprogress") { suffix = " ·"; }
+        const title = d.tier === "pending" ? `Pending MD approval (${(d.reason || "").toLowerCase() || "review"})` : d.tier;
+        return <span key={i} title={title} style={{ fontSize: 10.5, fontWeight: 800, padding: "2px 6px", borderRadius: 999, background: bg, color: fg, whiteSpace: "nowrap" }}>{base}{night ? " Night" : " Day"}{suffix}</span>;
       })}
     </span>
   );
@@ -323,7 +395,8 @@ function ClockingReport() {
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
         <Stat label="Workers" value={rows.length} />
         <Stat label="Worker-days" value={data?.totals?.workerDays || 0} />
-        <Stat label="Shifts" value={data?.totals?.shifts || 0} />
+        <Stat label="Shifts (units)" value={fmtUnits(data?.totals?.units || 0)} />
+        {(data?.totals?.pending || 0) > 0 && <Stat label="Pending MD" value={data.totals.pending} warn />}
         <Stat label="Total hours" value={hm(totalMin)} />
       </div>
 
@@ -334,11 +407,11 @@ function ClockingReport() {
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: period === "day" ? 520 : 560 }}>
             <thead>
               {period === "day" ? (
-                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Shift(s)</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
+                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>First in</th><th style={th}>Last out</th><th style={{ ...th, textAlign: "center" }}>Shift(s)</th><th style={{ ...th, textAlign: "center" }}>Units</th><th style={{ ...th, textAlign: "right" }}>Hours</th></tr>
               ) : period === "week" ? (
-                <tr><th style={th}>Worker</th>{(data?.days || []).map((d) => <th key={d} style={{ ...th, textAlign: "center" }}>{new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" })}<br /><span style={{ color: "#b6ab93" }}>{d.slice(8)}</span></th>)}<th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr>
+                <tr><th style={th}>Worker</th>{(data?.days || []).map((d) => <th key={d} style={{ ...th, textAlign: "center" }}>{new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" })}<br /><span style={{ color: "#b6ab93" }}>{d.slice(8)}</span></th>)}<th style={{ ...th, textAlign: "center" }}>Units</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr>
               ) : (
-                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total hours</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Est. pay</th></tr>
+                <tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Units</th><th style={{ ...th, textAlign: "center" }}>Days</th><th style={{ ...th, textAlign: "right" }}>Total hours</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Est. pay</th></tr>
               )}
             </thead>
             <tbody>
@@ -350,9 +423,9 @@ function ClockingReport() {
                       <div><b>{w.name}</b>{w.jobTitle ? <span style={{ color: MUTE }}> · {w.jobTitle}</span> : ""}</div>
                       <div style={{ fontSize: 11.5, marginTop: 1 }}>{w.phone ? <a href={`tel:${w.phone}`} style={{ color: "#2d6a40", textDecoration: "none", fontWeight: 700 }}>📱 {w.phone}</a> : <span style={{ color: MUTE }}>📱 no phone</span>}</div>
                     </td>
-                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center" }}><ShiftChips labels={first?.shiftLabels} /></td><td style={{ ...td, textAlign: "center", fontWeight: first?.shifts > 1 ? 800 : 400, color: first?.shifts > 1 ? "#2d6a40" : INK }}>{first?.shifts || 0}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
-                    {period === "week" && <>{data.days.map((d) => <td key={d} style={{ ...td, textAlign: "center", color: w.perDay[d] ? INK : "#cfc8ba", fontVariantNumeric: "tabular-nums" }}>{w.perDay[d] ? hm(w.perDay[d].minutes) : "·"}</td>)}<td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
-                    {period === "month" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{w.totalShifts}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td><td style={{ ...td, textAlign: "right", color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.dailyWage) : "—"}</td><td style={{ ...td, textAlign: "right", fontWeight: 700, color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.totalShifts * w.dailyWage) : "—"}</td></>}
+                    {period === "day" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={td}>{first?.firstIn || "—"}</td><td style={td}>{first?.lastOut || (first?.open ? (first.autoOut ? <span style={{ color: WAIT }}>{first.autoOut} · auto</span> : "— (in)") : "—")}</td><td style={{ ...td, textAlign: "center" }}><ShiftChips details={first?.details} /></td><td style={{ ...td, textAlign: "center", fontWeight: (first?.units || 0) > 1 ? 800 : 400, color: (first?.units || 0) > 1 ? "#2d6a40" : INK }}>{fmtUnits(first?.units || 0)}{first?.pending ? <span style={{ color: "#a86a1a" }}> ⏳</span> : null}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
+                    {period === "week" && <>{data.days.map((d) => <td key={d} style={{ ...td, textAlign: "center", color: w.perDay[d] ? INK : "#cfc8ba", fontVariantNumeric: "tabular-nums" }}>{w.perDay[d] ? hm(w.perDay[d].minutes) : "·"}</td>)}<td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{fmtUnits(w.totalUnits)}{w.totalPending ? <span style={{ color: "#a86a1a" }}> ⏳</span> : null}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td></>}
+                    {period === "month" && <><td style={{ ...td, color: w.site ? INK : MUTE }}>{w.site || "—"}</td><td style={{ ...td, textAlign: "center", fontWeight: 800, color: "#2d6a40" }}>{fmtUnits(w.totalUnits)}{w.totalPending ? <span style={{ color: "#a86a1a" }}> ⏳</span> : null}</td><td style={{ ...td, textAlign: "center" }}>{w.daysPresent}</td><td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{hm(w.totalMinutes)}</td><td style={{ ...td, textAlign: "right", color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.dailyWage) : "—"}</td><td style={{ ...td, textAlign: "right", fontWeight: 700, color: w.dailyWage != null ? INK : MUTE }}>{w.dailyWage != null ? money(w.totalUnits * w.dailyWage) : "—"}</td></>}
                   </tr>
                 );
               })}
@@ -361,7 +434,7 @@ function ClockingReport() {
         </div>
       )}
       {busy && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Loading…</div>}
-      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Each clock-in → clock-out is one shift (Africa/Nairobi); two shifts in a day count and pay twice. A short break (back within 20 min) stays one shift. A worker who doesn’t clock out is auto-clocked-out 8 hours after their clock-in (shown as “· auto”), capped at 8h. “Est. pay” is shifts worked × the worker’s rate per shift.</p>
+      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Units = payable shifts: a full shift = 1, a half = ½. Reaching the halfway point (≈4h from clock-in) earns a full shift; clocking out between the first quarter (2h) and half earns a half shift. A clock-out within the first quarter, and any second/double shift in a day, are held for Managing Director approval (⏳) and don’t count until approved. A worker who doesn’t clock out is auto-closed 10h after clock-in. “Est. pay” = units × the worker’s rate.</p>
     </div>
   );
 }

@@ -1102,8 +1102,18 @@ model ClockEvent {
   deviceLabel   String?
   site          String? // the site the clocking station is set to for this punch
   shift         String? // DAY (first shift) | NIGHT (second shift), set at clock-in
+  // Some shifts need Managing Director approval before they count: a short shift
+  // (clock-out within the first quarter, 2h) and a second/double shift in a day.
+  // The flag sits on the shift's opening IN: PENDING until decided, APPROVED
+  // counts, REJECTED is discarded.
+  approvalStatus String? // PENDING | APPROVED | REJECTED (null = not required)
+  approvalReason String? // SHORT | DOUBLE — why approval is needed
+  approvedById   String?
+  approvedByName String?
+  approvedAt     DateTime?
 
   @@index([workerId])
   @@index([at])
   @@index([type])
+  @@index([approvalStatus])
 }

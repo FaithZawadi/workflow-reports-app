@@ -70,7 +70,7 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 50000,
-    select: { workerId: true, type: true, at: true, shift: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, siteName: true } } },
+    select: { workerId: true, type: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, siteName: true } } },
   });
 
   // Group events by worker then day.
@@ -84,45 +84,47 @@ export async function GET(req) {
   }
 
   const workers = [];
-  let grandMinutes = 0, grandDays = 0, grandShifts = 0;
+  let grandMinutes = 0, grandDays = 0, grandUnits = 0, grandPending = 0;
   for (const [id, w] of byWorker) {
     const perDay = {};
-    let totalMinutes = 0, daysPresent = 0, totalShifts = 0;
+    let totalMinutes = 0, daysPresent = 0, totalUnits = 0, totalFull = 0, totalHalf = 0, totalPending = 0;
     for (const d of days) {
       const evs = w.days.get(d);
       if (!evs || !evs.length) continue;
       const s = shiftsFor(evs);
-      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, shifts: s.shifts, shiftLabels: s.labels, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
+      perDay[d] = { minutes: s.minutes, firstIn: s.firstIn ? hhmm(s.firstIn) : null, lastOut: s.lastOut ? hhmm(s.lastOut) : null, units: s.units, full: s.full, half: s.half, pending: s.pending, details: s.details, open: s.open, autoOut: s.autoOut ? hhmm(s.autoOut) : null };
       totalMinutes += s.minutes;
-      totalShifts += s.shifts;
+      totalUnits += s.units;
+      totalFull += s.full; totalHalf += s.half; totalPending += s.pending;
       daysPresent += 1;
     }
     if (daysPresent === 0) continue;
-    workers.push({ id, name: w.name, jobTitle: w.jobTitle, phone: w.phone, site: w.site, dailyWage: w.dailyWage, perDay, totalMinutes, daysPresent, totalShifts });
+    workers.push({ id, name: w.name, jobTitle: w.jobTitle, phone: w.phone, site: w.site, dailyWage: w.dailyWage, perDay, totalMinutes, daysPresent, totalUnits, totalFull, totalHalf, totalPending });
     grandMinutes += totalMinutes;
     grandDays += daysPresent;
-    grandShifts += totalShifts;
+    grandUnits += totalUnits;
+    grandPending += totalPending;
   }
   workers.sort((a, b) => a.name.localeCompare(b.name));
 
-  const payload = { period, from, to, days, workers, totals: { minutes: grandMinutes, workerDays: grandDays, shifts: grandShifts, workers: workers.length } };
+  const payload = { period, from, to, days, workers, totals: { minutes: grandMinutes, workerDays: grandDays, units: grandUnits, pending: grandPending, workers: workers.length } };
 
   if (csv) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const hrs = (m) => (m / 60).toFixed(2);
-    const pay = (shifts, rate) => (rate == null ? "" : (shifts * Number(rate)).toFixed(2));
-    const shiftNames = (labels) => (labels || []).map((l) => (l === "NIGHT" ? "Night" : "Day")).join(" + ");
+    const pay = (units, rate) => (rate == null ? "" : (units * Number(rate)).toFixed(2));
+    const shiftNames = (details) => (details || []).map((x) => `${x.label === "NIGHT" ? "Night" : "Day"}${x.tier === "half" ? " ½" : x.tier === "pending" ? " (pending)" : x.tier === "rejected" ? " (rejected)" : ""}`).join(" + ");
     const rows = [];
     if (period === "day") {
-      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Shift(s)", "Shifts", "Hours", "Rate/shift", "Pay"]);
-      for (const w of workers) { const d = w.perDay[from] || {}; const sh = d.shifts || 0; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", shiftNames(d.shiftLabels), sh, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(sh, w.dailyWage)]); }
+      rows.push(["Date", "Worker", "Phone", "Job title", "Site", "First in", "Last out", "Shift(s)", "Full", "Half", "Pending", "Units", "Hours", "Rate/shift", "Pay"]);
+      for (const w of workers) { const d = w.perDay[from] || {}; rows.push([from, w.name, w.phone || "", w.jobTitle || "", w.site || "", d.firstIn || "", d.lastOut || "", shiftNames(d.details), d.full || 0, d.half || 0, d.pending || 0, d.units || 0, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(d.units || 0, w.dailyWage)]); }
     } else {
-      rows.push(["Worker", "Phone", "Job title", "Site", ...days, "Shifts", "Total hours", "Rate/shift", "Pay"]);
-      for (const w of workers) rows.push([w.name, w.phone || "", w.jobTitle || "", w.site || "", ...days.map((d) => (w.perDay[d] ? hrs(w.perDay[d].minutes) : "")), w.totalShifts, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(w.totalShifts, w.dailyWage)]);
+      rows.push(["Worker", "Phone", "Job title", "Site", ...days, "Full", "Half", "Pending", "Units", "Total hours", "Rate/shift", "Pay"]);
+      for (const w of workers) rows.push([w.name, w.phone || "", w.jobTitle || "", w.site || "", ...days.map((d) => (w.perDay[d] ? hrs(w.perDay[d].minutes) : "")), w.totalFull, w.totalHalf, w.totalPending, w.totalUnits, hrs(w.totalMinutes), w.dailyWage == null ? "" : w.dailyWage, pay(w.totalUnits, w.dailyWage)]);
     }
-    const grandPay = workers.reduce((s, w) => s + (w.dailyWage == null ? 0 : (period === "day" ? (w.perDay[from]?.shifts || 0) : w.totalShifts) * Number(w.dailyWage)), 0);
+    const grandPay = workers.reduce((s, w) => s + (w.dailyWage == null ? 0 : (period === "day" ? (w.perDay[from]?.units || 0) : w.totalUnits) * Number(w.dailyWage)), 0);
     rows.push([]);
-    rows.push(["", "", "", "Totals", ...(period === "day" ? [] : days.map(() => "")), grandShifts, hrs(grandMinutes), "", grandPay.toFixed(2)]);
+    rows.push(["", "", "", "Totals", ...(period === "day" ? [] : days.map(() => "")), "", "", grandPending, grandUnits, hrs(grandMinutes), "", grandPay.toFixed(2)]);
     const body = rows.map((r) => r.map(esc).join(",")).join("\n");
     return new Response(body, {
       status: 200,

@@ -22,13 +22,14 @@ const s = StyleSheet.create({
   num: { fontFamily: "Courier" },
   // column widths
   cNo: { width: "4%", textAlign: "center" },
-  cWorker: { width: "25%" },
-  cPhone: { width: "15%" },
-  cSite: { width: "16%" },
-  cDays: { width: "8%", textAlign: "center" },
+  cWorker: { width: "23%" },
+  cPhone: { width: "14%" },
+  cSite: { width: "14%" },
+  cDays: { width: "7%", textAlign: "center" },
   cShifts: { width: "9%", textAlign: "center" },
-  cRate: { width: "11%", textAlign: "right" },
-  cPay: { width: "12%", textAlign: "right" },
+  cPend: { width: "8%", textAlign: "center" },
+  cRate: { width: "10%", textAlign: "right" },
+  cPay: { width: "11%", textAlign: "right" },
   totRow: { flexDirection: "row", backgroundColor: COAL, marginTop: 2, paddingVertical: 7, paddingHorizontal: 4, alignItems: "center" },
   totLabel: { fontSize: 9, fontFamily: "Helvetica-Bold", color: GOLD, letterSpacing: 0.5, flex: 1 },
   totCell: { fontSize: 9, fontFamily: "Helvetica-Bold", color: "#fff" },
@@ -62,6 +63,7 @@ export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, r
           <Text style={[s.th, s.cSite]}>Site</Text>
           <Text style={[s.th, s.cDays]}>Days</Text>
           <Text style={[s.th, s.cShifts]}>Shifts</Text>
+          <Text style={[s.th, s.cPend]}>Pend.</Text>
           <Text style={[s.th, s.cRate]}>Rate/shift</Text>
           <Text style={[s.th, s.cPay]}>Pay</Text>
         </View>
@@ -79,7 +81,8 @@ export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, r
               <Text style={[s.td, s.cPhone, s.num]}>{r.phone || "—"}</Text>
               <Text style={[s.td, s.cSite]}>{r.site || "—"}</Text>
               <Text style={[s.td, s.cDays, s.num]}>{r.days}</Text>
-              <Text style={[s.td, s.cShifts, s.num, r.shifts > r.days ? { fontFamily: "Courier-Bold", color: "#2d6a40" } : {}]}>{r.shifts}</Text>
+              <Text style={[s.td, s.cShifts, s.num, r.units > r.days ? { fontFamily: "Courier-Bold", color: "#2d6a40" } : {}]}>{Number.isInteger(r.units) ? r.units : r.units.toFixed(1)}</Text>
+              <Text style={[s.td, s.cPend, s.num, r.pending ? { fontFamily: "Courier-Bold", color: "#946B00" } : { color: MUTE }]}>{r.pending || "—"}</Text>
               <Text style={[s.td, s.cRate, s.num, r.rate == null ? { color: FAIL } : {}]}>{r.rate == null ? "— no rate" : money(r.rate)}</Text>
               <Text style={[s.td, s.cPay, s.num, { fontFamily: "Courier-Bold" }, r.pay == null ? { color: FAIL } : {}]}>{r.pay == null ? "—" : money(r.pay)}</Text>
             </View>
@@ -90,7 +93,8 @@ export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, r
           <View style={s.totRow} wrap={false}>
             <Text style={s.totLabel}>TOTAL · {rows.length} worker{rows.length === 1 ? "" : "s"}</Text>
             <Text style={[s.totCell, s.cDays, { textAlign: "center" }]}>{totals.days || 0}</Text>
-            <Text style={[s.totCell, s.cShifts, { textAlign: "center" }]}>{totals.shifts || 0}</Text>
+            <Text style={[s.totCell, s.cShifts, { textAlign: "center" }]}>{Number.isInteger(totals.units || 0) ? (totals.units || 0) : (totals.units).toFixed(1)}</Text>
+            <Text style={[s.totCell, s.cPend, { textAlign: "center" }]}>{totals.pending || 0}</Text>
             <Text style={[s.totCell, s.cRate]}> </Text>
             <Text style={[s.totPay, s.cPay]}>{money(totals.pay || 0)}</Text>
           </View>
@@ -99,7 +103,10 @@ export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, r
         {totals.unset ? (
           <Text style={s.note}>{totals.unset} worker{totals.unset === 1 ? " has" : "s have"} no per-shift rate set, so their pay is not included in the total. Set a rate under Workers.</Text>
         ) : null}
-        <Text style={s.note}>Each clock-in → clock-out is one shift; pay = shifts worked × the worker&#39;s rate per shift. A short break (back within 20 min) stays one shift; an unclosed clock-in is auto-closed at 8h.</Text>
+        {totals.pending ? (
+          <Text style={s.note}>{totals.pending} shift{totals.pending === 1 ? " is" : "s are"} pending Managing Director approval (short or double shifts) and are NOT in the totals until approved.</Text>
+        ) : null}
+        <Text style={s.note}>&quot;Shifts&quot; counts payable units: a full shift = 1, a half shift = ½. A worker reaching the halfway point (≈4h) earns a full shift; clocking out between the first quarter (2h) and half earns a half shift. A clock-out within the first quarter, and any second/double shift in a day, are held for Managing Director approval. Pay = shifts (units) × the worker&#39;s rate.</Text>
 
         <PdfFooter serial="Accumulated wages" />
       </Page>

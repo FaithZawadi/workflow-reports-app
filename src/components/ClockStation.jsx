@@ -174,7 +174,12 @@ export default function ClockStation({ manager }) {
         // The optimistic toggle already reflects the new state; don't reload the
         // whole worker list on every punch (that's the slow part on a big roster).
         bumpLocal(w.id, d.type || type, at);
-        flash(`${w.name} clocked ${d.type || type} · ${hhmm}${tag}`, true);
+        if (d.pendingApproval) {
+          const why = d.approvalReason === "DOUBLE" ? "double shift" : d.approvalReason === "SHORT" ? "short shift" : "review";
+          flash(`${w.name} clocked ${d.type || type} · ${hhmm} — ⏳ shift sent for MD approval (${why})`, true);
+        } else {
+          flash(`${w.name} clocked ${d.type || type} · ${hhmm}${tag}`, true);
+        }
       }
     } catch {
       // Network dropped mid-punch → queue and sync later.
