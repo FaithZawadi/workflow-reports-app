@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
+import PdfPreview from "./PdfPreview";
 
 const STATUS_CHIP = {
   PENDING: { label: "Awaiting review", bg: "#fff3d6", color: "#8a6d00" },
@@ -20,6 +21,7 @@ export default function PurchaseRequests({ profile }) {
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [creating, setCreating] = useState(false);
+  const [preview, setPreview] = useState(null); // pr whose MRF PDF is being previewed
 
   const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
   const canReview = PR_REVIEW_ROLES.some((r) => myRoles.includes(r));
@@ -115,6 +117,8 @@ export default function PurchaseRequests({ profile }) {
                       </td>
                       <td style={{ padding: "8px 10px", color: MUTE, fontSize: 12.5 }}>{pr.requiredBy ? new Date(pr.requiredBy).toLocaleDateString() : "—"}</td>
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
+                        <button className="btn" onClick={() => setPreview(pr)} style={{ fontSize: 12 }}>👁 Preview</button>{" "}
+                        <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>⬇</a>{" "}
                         {pr.status === "PENDING" && canReview ? (
                           <>
                             <button className="btn" onClick={() => doAction(pr, "approve")} style={{ fontSize: 12, color: PASS }}>Approve</button>{" "}
@@ -138,6 +142,7 @@ export default function PurchaseRequests({ profile }) {
       )}
 
       {creating && <RequestForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {preview && <PdfPreview url={`/api/purchase-requests/${preview.id}/mrf`} downloadUrl={`/api/purchase-requests/${preview.id}/mrf?download=1`} title={`${preview.number} · Material Requisition Form`} onClose={() => setPreview(null)} />}
     </div>
   );
 }

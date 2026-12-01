@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
+import PdfPreview from "./PdfPreview";
 
 // The Material Requisition Form (QSL-A2) is the printable form of a purchase
 // requisition. This page is a form-first home for it: raise a requisition on the
@@ -25,6 +26,7 @@ export default function MrfForms({ profile }) {
   const [err, setErr] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null); // request id whose form header is being edited
+  const [preview, setPreview] = useState(null); // request whose MRF PDF is being previewed
 
   const load = async () => {
     setErr("");
@@ -102,8 +104,8 @@ export default function MrfForms({ profile }) {
                           <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: chip.bg, color: chip.color }}>{chip.label}</span>
                         </td>
                         <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
-                          <a className="btn btn-primary" href={`/api/purchase-requests/${pr.id}/mrf`} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>Open MRF</a>{" "}
-                          <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>Download</a>{" "}
+                          <button className="btn btn-primary" onClick={() => setPreview(pr)} style={{ fontSize: 12 }}>👁 Preview MRF</button>{" "}
+                          <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>⬇ Download</a>{" "}
                           {pr.status === "PENDING" && (
                             <button className="btn" onClick={() => setEditing(editing === pr.id ? null : pr.id)} style={{ fontSize: 12 }}>{editing === pr.id ? "Close" : "Edit form"}</button>
                           )}
@@ -126,6 +128,7 @@ export default function MrfForms({ profile }) {
       )}
 
       {creating && <MrfCreateForm preparedBy={profile?.name} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {preview && <PdfPreview url={`/api/purchase-requests/${preview.id}/mrf`} downloadUrl={`/api/purchase-requests/${preview.id}/mrf?download=1`} title={`${preview.number} · Material Requisition Form`} onClose={() => setPreview(null)} />}
     </div>
   );
 }
