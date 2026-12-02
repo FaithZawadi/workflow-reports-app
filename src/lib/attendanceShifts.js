@@ -61,11 +61,11 @@ export function groupByShiftDay(events, { windowMin = SHIFT_WINDOW_MIN } = {}) {
       if (startMs == null || t - startMs > wMs) { startMs = t; startDay = nairobiDate(t); }
       day = startDay;
     } else { // OUT
-      if (startMs != null && t - startMs <= wMs) {
-        day = startDay; // closes the shift that's open — same shift-day as its IN
+      if (startMs != null) {
+        day = startDay; // belongs to the open shift — even a night shift that ran
+                        // a little past 10h (its clock-out is still its clock-out)
       } else {
-        startMs = null; startDay = null; // orphan OUT (its IN is out of range) — drop
-        continue;
+        continue; // orphan OUT (its opening IN isn't in the set) — drop, no phantom
       }
     }
     if (!days.has(day)) days.set(day, []);
@@ -88,12 +88,18 @@ export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = Q
     if (e.type === "IN") {
       if (!firstIn) firstIn = e.at;
       const cur = windows[windows.length - 1];
-      if (!cur || t - cur.startMs > wMs) {
-        windows.push({ startMs: t, startAt: e.at, shift: e.shift || null, approvalStatus: e.approvalStatus || null, approvalReason: e.approvalReason || null, lastType: "IN", lastOutMs: null });
+      // A clock-in opens a NEW shift when it is more than 10h after the current
+      // shift started OR its day/night label differs from the current shift's —
+      // a DAY shift and a NIGHT shift are always separate shifts, even when the
+      // night clock-in comes less than 10h after a late-starting day shift.
+      const inLabel = e.shift || shiftLabelForTime(e.at);
+      if (!cur || t - cur.startMs > wMs || cur.shift !== inLabel) {
+        windows.push({ startMs: t, startAt: e.at, shift: inLabel, approvalStatus: e.approvalStatus || null, approvalReason: e.approvalReason || null, lastType: "IN", lastOutMs: null });
+        openIn = t; // the previous shift (if still open) is auto-closed; this one is now open
       } else {
         cur.lastType = "IN";
+        if (openIn == null) openIn = t;
       }
-      if (openIn == null) openIn = t;
     } else if (e.type === "OUT") {
       lastOut = e.at;
       const cur = windows[windows.length - 1];

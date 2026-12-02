@@ -68,26 +68,28 @@ export async function POST(req) {
 
   const WINDOW_MS = SHIFT_WINDOW_MIN * 60000; // a new shift needs a clock-in >10h after the last shift start
   const QUARTER_MS = QUARTER_MIN * 60000;     // clock-out within this → short shift → MD approval
-  // Build the existing shift windows for today (10h rule) from clock-ins.
+  // Build the existing shift windows for today from clock-ins. A new window
+  // starts when a clock-in is >10h after the current shift OR has a different
+  // day/night label — a DAY shift and a NIGHT shift are always separate shifts.
   const windows = [];
   for (const e of todays) {
     if (e.type === "IN") {
       const t = new Date(e.at).getTime();
+      const lbl = e.shift || shiftLabelForTime(new Date(e.at));
       const cur = windows[windows.length - 1];
-      if (!cur || t - cur.startMs > WINDOW_MS) windows.push({ startMs: t, startId: e.id, shift: e.shift || null });
+      if (!cur || t - cur.startMs > WINDOW_MS || cur.shift !== lbl) windows.push({ startMs: t, startId: e.id, shift: lbl });
       else cur.lastInMs = t;
     }
   }
   const lastWin = windows[windows.length - 1];
-  const startsNewWindow = type === "IN" && (!lastWin || whenMs - lastWin.startMs > WINDOW_MS);
 
   // Shift is set by the clock-in TIME — a day shift starts in the day, a night
-  // shift at night (the manager no longer picks). A mid-shift re-clock keeps its
-  // shift's label.
-  let shift = "";
-  if (type === "IN") {
-    shift = !startsNewWindow && lastWin?.shift ? lastWin.shift : shiftLabelForTime(when);
-  }
+  // shift at night (the manager no longer picks).
+  const incomingLabel = type === "IN" ? shiftLabelForTime(when) : null;
+  const shift = incomingLabel || "";
+  // A clock-in opens a new shift window when it's >10h after the current shift
+  // or carries a different day/night label (a night shift after a day shift).
+  const startsNewWindow = type === "IN" && (!lastWin || whenMs - lastWin.startMs > WINDOW_MS || lastWin.shift !== incomingLabel);
 
   // The short/double-shift approval rules only apply from the rules start date;
   // shifts clocked before it are recorded as-is (no approval holds).
