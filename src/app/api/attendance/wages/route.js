@@ -2,13 +2,14 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
-import { shiftsFor } from "@/lib/attendanceShifts";
+import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// The calendar day (Africa/Nairobi) a clock event falls on, as YYYY-MM-DD.
-const dayOf = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+// Kenya is UTC+3 with no DST, so day boundaries are a fixed offset.
+const EAT = "+03:00";
+const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00" + EAT); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 // GET /api/attendance/wages?from=YYYY-MM-DD&to=YYYY-MM-DD&site=...  ?format=csv
 // The daily-wages report: one row per worker per day they were present (had any
@@ -36,10 +37,13 @@ export async function GET(req) {
   if (wf) where.worker = wf;
   const from = sp.get("from");
   const to = sp.get("to");
+  // Fetch one day either side (in EAT) so a night shift that crosses midnight is
+  // read whole; shifts are attributed to their clock-in day and only in-range
+  // days are emitted below.
   if (from || to) {
     where.at = {};
-    if (from) where.at.gte = new Date(from + "T00:00:00");
-    if (to) where.at.lte = new Date(to + "T23:59:59.999");
+    if (from) where.at.gte = new Date(addDays(from, -1) + "T00:00:00" + EAT);
+    if (to) where.at.lte = new Date(addDays(to, 1) + "T23:59:59.999" + EAT);
   }
 
   const events = await prisma.clockEvent.findMany({
@@ -49,42 +53,42 @@ export async function GET(req) {
     select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
   });
 
-  // Group every clock event by worker + day, then count the shifts worked that
-  // day (one IN→OUT pair = one shift). A casual is paid per shift, so a day's
-  // pay = shifts worked × the worker's per-shift rate.
-  const byDay = new Map(); // `${workerId}|${day}` -> { date, worker info, events: [] }
+  // Collect each worker's events, then attribute them to shift-days (one
+  // IN→OUT window = one shift; a night shift that crosses midnight stays on its
+  // clock-in day). A casual is paid per shift, so a day's pay = payable units ×
+  // the worker's per-shift rate. Only days inside the requested range are kept.
+  const inRange = (d) => (!from || d >= from) && (!to || d <= to);
+  const metaByWorker = new Map();
+  const evsByWorker = new Map();
   for (const e of events) {
-    const day = dayOf(e.at);
-    const key = `${e.workerId}|${day}`;
-    if (!byDay.has(key)) {
-      byDay.set(key, {
+    if (!metaByWorker.has(e.workerId)) {
+      metaByWorker.set(e.workerId, { workerName: e.worker?.name || "—", jobTitle: e.worker?.jobTitle || null, phone: e.worker?.phone || null, rate: e.worker?.dailyWage ?? null });
+      evsByWorker.set(e.workerId, []);
+    }
+    evsByWorker.get(e.workerId).push(e);
+  }
+  const rows = [];
+  for (const [id, meta] of metaByWorker) {
+    const dayMap = groupByShiftDay(evsByWorker.get(id));
+    for (const [day, evs] of dayMap) {
+      if (!inRange(day)) continue;
+      const s = shiftsFor(evs);
+      rows.push({
         date: day,
-        workerName: e.worker?.name || "—",
-        jobTitle: e.worker?.jobTitle || null,
-        phone: e.worker?.phone || null,
-        site: e.site || null, // first site seen that day
-        rate: e.worker?.dailyWage ?? null,
-        events: [],
+        workerName: meta.workerName,
+        jobTitle: meta.jobTitle,
+        phone: meta.phone,
+        site: evs[0]?.site || null, // first site seen on the shift
+        rate: meta.rate,
+        full: s.full,
+        half: s.half,
+        pending: s.pending,
+        units: s.units, // payable units = full + ½·half
+        pay: meta.rate == null ? null : s.units * Number(meta.rate),
       });
     }
-    byDay.get(key).events.push(e);
   }
-  const rows = Array.from(byDay.values()).map((r) => {
-    const s = shiftsFor(r.events);
-    return {
-      date: r.date,
-      workerName: r.workerName,
-      jobTitle: r.jobTitle,
-      phone: r.phone,
-      site: r.site,
-      rate: r.rate,
-      full: s.full,
-      half: s.half,
-      pending: s.pending,
-      units: s.units, // payable units = full + ½·half
-      pay: r.rate == null ? null : s.units * Number(r.rate),
-    };
-  }).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
+  rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
   const total = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
   const workerDays = rows.length;
   const totalUnits = rows.reduce((s, r) => s + r.units, 0);

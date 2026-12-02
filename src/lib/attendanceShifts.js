@@ -41,6 +41,39 @@ export function shiftLabelForTime(at) {
   return h >= DAY_START_HOUR && h < NIGHT_START_HOUR ? "DAY" : "NIGHT";
 }
 
+// Attribute each of ONE worker's clock events to the "shift day" — the Nairobi
+// date of the clock-in that OPENS its ≤10h window. A night shift that crosses
+// midnight (clock in before midnight, clock out after) therefore keeps its IN
+// and its after-midnight OUT together on the clock-in day, instead of the OUT
+// landing on the next calendar day and looking like a fresh 0-shift day.
+// A lone OUT whose opening IN isn't in the set (e.g. the previous night's shift,
+// fetched outside the range) is dropped rather than shown as an empty day.
+// `events` is a single worker's events; returns Map<shiftDay, events[]>.
+export function groupByShiftDay(events, { windowMin = SHIFT_WINDOW_MIN } = {}) {
+  const wMs = windowMin * 60000;
+  const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
+  const days = new Map();
+  let startMs = null, startDay = null;
+  for (const e of sorted) {
+    const t = new Date(e.at).getTime();
+    let day;
+    if (e.type === "IN") {
+      if (startMs == null || t - startMs > wMs) { startMs = t; startDay = nairobiDate(t); }
+      day = startDay;
+    } else { // OUT
+      if (startMs != null && t - startMs <= wMs) {
+        day = startDay; // closes the shift that's open — same shift-day as its IN
+      } else {
+        startMs = null; startDay = null; // orphan OUT (its IN is out of range) — drop
+        continue;
+      }
+    }
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(e);
+  }
+  return days;
+}
+
 // Group a worker's events (normally one day) into shift windows and value each
 // one. Returns shift tallies, payable units, per-shift detail and worked minutes.
 export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN, rulesStart = SHIFT_RULES_START } = {}) {

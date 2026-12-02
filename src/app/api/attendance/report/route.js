@@ -2,14 +2,13 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
-import { shiftsFor } from "@/lib/attendanceShifts";
+import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Kenya is UTC+3 with no DST, so day boundaries are a fixed offset.
 const EAT = "+03:00";
-const dayOf = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
 const hhmm = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: "Africa/Nairobi", hour: "numeric", minute: "2-digit", hour12: true });
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00" + EAT); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -61,7 +60,12 @@ export async function GET(req) {
   // Attendance is attributed to the worker's REGISTERED site (not the device /
   // GPS). A manager also only sees the workers they registered (admins see all,
   // and may narrow to one registrar via ?registeredBy=).
-  const where = { at: { gte: new Date(from + "T00:00:00" + EAT), lte: new Date(to + "T23:59:59.999" + EAT) } };
+  // Fetch one day either side of the range so a night shift that crosses
+  // midnight keeps both halves: a shift starting late on `to` clocks out on
+  // to+1, and an OUT early on `from` belongs to a shift that started on from-1.
+  // Shifts are then attributed to their clock-in day and only in-range days kept.
+  const fetchFrom = addDays(from, -1), fetchTo = addDays(to, 1);
+  const where = { at: { gte: new Date(fetchFrom + "T00:00:00" + EAT), lte: new Date(fetchTo + "T23:59:59.999" + EAT) } };
   const scope = eventWorkerFilter(user, sp.get("registeredBy") || undefined) || {};
   const workerFilter = { ...(site ? { siteName: site } : {}), ...scope };
   if (Object.keys(workerFilter).length) where.worker = workerFilter;
@@ -73,15 +77,18 @@ export async function GET(req) {
     select: { workerId: true, type: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, siteName: true } } },
   });
 
-  // Group events by worker then day.
+  // Collect each worker's events, then attribute them to shift-days (so a night
+  // shift that crosses midnight stays whole on its clock-in day).
+  const evsByWorker = new Map();
   const byWorker = new Map();
   for (const e of events) {
-    if (!byWorker.has(e.workerId)) byWorker.set(e.workerId, { name: e.worker?.name || "—", jobTitle: e.worker?.jobTitle || null, phone: e.worker?.phone || null, dailyWage: e.worker?.dailyWage ?? null, site: e.worker?.siteName || null, days: new Map() });
-    const w = byWorker.get(e.workerId);
-    const d = dayOf(e.at);
-    if (!w.days.has(d)) w.days.set(d, []);
-    w.days.get(d).push(e);
+    if (!byWorker.has(e.workerId)) {
+      byWorker.set(e.workerId, { name: e.worker?.name || "—", jobTitle: e.worker?.jobTitle || null, phone: e.worker?.phone || null, dailyWage: e.worker?.dailyWage ?? null, site: e.worker?.siteName || null, days: new Map() });
+      evsByWorker.set(e.workerId, []);
+    }
+    evsByWorker.get(e.workerId).push(e);
   }
+  for (const [id, w] of byWorker) w.days = groupByShiftDay(evsByWorker.get(id));
 
   const workers = [];
   let grandMinutes = 0, grandDays = 0, grandUnits = 0, grandPending = 0;
