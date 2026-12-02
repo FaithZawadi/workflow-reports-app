@@ -145,7 +145,7 @@ export const SINGLETON_ROLES = ["CFO", "MANAGING_DIRECTOR"];
 export const isSingletonRole = (r) => SINGLETON_ROLES.includes(r);
 
 // Invoicing is run by managers / admins (raise, issue, mark paid).
-export const INVOICE_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER"];
+export const INVOICE_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR"];
 export const canSeeInvoices = (input) => intersects(input, INVOICE_ROLES);
 
 // Local Purchase Orders are raised by managers, the CFO and the Managing

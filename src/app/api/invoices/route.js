@@ -11,7 +11,7 @@ import { computeInvoiceTotals } from "@/lib/invoice";
 export const dynamic = "force-dynamic";
 
 // Only managers / admins raise invoices.
-const FINANCE_ROLES = [...MANAGER_ROLES, "ADMIN"];
+const FINANCE_ROLES = [...MANAGER_ROLES, "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const canInvoice = (user) => rolesOf(user).some((r) => FINANCE_ROLES.includes(r));
 
 // GET /api/invoices?status=&q=
@@ -46,7 +46,7 @@ export async function GET(req) {
     take: 300,
     select: {
       id: true, number: true, clientName: true, subject: true, status: true,
-      currency: true, grandTotal: true, dueDate: true, issuedByName: true,
+      currency: true, grandTotal: true, dueDate: true, issuedByName: true, issuedById: true,
       createdAt: true, issuedAt: true, paidAt: true,
     },
   });

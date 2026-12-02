@@ -6,8 +6,11 @@ import { computeInvoiceTotals } from "@/lib/invoice";
 
 export const dynamic = "force-dynamic";
 
-const FINANCE_ROLES = [...MANAGER_ROLES, "ADMIN"];
+const FINANCE_ROLES = [...MANAGER_ROLES, "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const canInvoice = (user) => rolesOf(user).some((r) => FINANCE_ROLES.includes(r));
+// Who may view/edit a given invoice: a finance role (managers, CFO, Managing
+// Director, admin) or the person who raised it.
+const canEditInvoice = (user, invoice) => canInvoice(user) || (invoice.issuedById && invoice.issuedById === user.sub);
 
 export async function GET(_req, { params }) {
   let user;
@@ -16,9 +19,9 @@ export async function GET(_req, { params }) {
   } catch (res) {
     return res;
   }
-  if (!canInvoice(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
   const invoice = await prisma.invoice.findUnique({ where: { id: params.id } });
   if (!invoice) return Response.json({ error: "Invoice not found." }, { status: 404 });
+  if (!canEditInvoice(user, invoice)) return Response.json({ error: "Not allowed." }, { status: 403 });
   return Response.json({ invoice });
 }
 
@@ -30,10 +33,11 @@ export async function PATCH(req, { params }) {
   } catch (res) {
     return res;
   }
-  if (!canInvoice(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
-
   const invoice = await prisma.invoice.findUnique({ where: { id: params.id } });
   if (!invoice) return Response.json({ error: "Invoice not found." }, { status: 404 });
+  // A submitted invoice can be edited by a finance role (CFO, Managing Director,
+  // managers, admin) or by the person who created it.
+  if (!canEditInvoice(user, invoice)) return Response.json({ error: "Only the CFO, a manager or the person who raised this invoice can edit it." }, { status: 403 });
 
   const body = await req.json().catch(() => ({}));
   const data = {};

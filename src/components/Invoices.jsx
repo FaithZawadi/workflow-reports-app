@@ -11,12 +11,21 @@ const STATUS_CHIP = {
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", unitPrice: "" });
 
+const FINANCE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+
 export default function Invoices({ profile }) {
   const [invoices, setInvoices] = useState(null);
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null); // invoice being edited
+
+  const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
+  const canFinance = FINANCE_ROLES.some((r) => myRoles.includes(r));
+  const myId = profile?.id;
+  // The CFO, a finance manager/admin, or the person who raised it may edit it.
+  const canEditInvoice = (inv) => canFinance || (inv.issuedById && inv.issuedById === myId);
 
   const load = async () => {
     setErr("");
@@ -93,6 +102,9 @@ export default function Invoices({ profile }) {
                       <td style={{ padding: "8px 10px", color: MUTE, fontSize: 12.5 }}>{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : "—"}</td>
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
                         <a className="btn" href={`/api/invoices/${inv.id}/pdf`} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>PDF</a>{" "}
+                        {canEditInvoice(inv) && inv.status !== "CANCELLED" ? (
+                          <><button className="btn" onClick={() => setEditing(inv)} style={{ fontSize: 12 }}>✎ Edit</button>{" "}</>
+                        ) : null}
                         {inv.status === "PAID" ? (
                           <button className="btn" onClick={() => markPaid(inv, false)} style={{ fontSize: 12, color: WAIT }}>Unmark</button>
                         ) : inv.status !== "CANCELLED" ? (
@@ -109,11 +121,13 @@ export default function Invoices({ profile }) {
       )}
 
       {creating && <InvoiceForm profile={profile} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {editing && <InvoiceForm profile={profile} invoice={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
 }
 
-function InvoiceForm({ onClose, onSaved }) {
+function InvoiceForm({ invoice, onClose, onSaved }) {
+  const isEdit = !!invoice;
   const [clients, setClients] = useState([]);
   const [clientName, setClientName] = useState("");
   const [subject, setSubject] = useState("");
@@ -131,6 +145,28 @@ function InvoiceForm({ onClose, onSaved }) {
   useEffect(() => {
     fetch("/api/clients").then((r) => r.json()).then((d) => setClients(d.clients || [])).catch(() => {});
   }, []);
+
+  // Edit mode: pull the full invoice (the list only carries a few fields) and
+  // pre-fill the form.
+  useEffect(() => {
+    if (!invoice?.id) return;
+    let alive = true;
+    fetch(`/api/invoices/${invoice.id}`).then((r) => r.json()).then((d) => {
+      if (!alive || !d.invoice) return;
+      const v = d.invoice;
+      setClientName(v.clientName || "");
+      setSubject(v.subject || "");
+      setRef(v.ref || "");
+      setFileNo(v.fileNo || "");
+      setDueDate(v.dueDate ? String(v.dueDate).slice(0, 10) : "");
+      setVatRate(v.vatRate ?? 16);
+      setRetentionRate(v.retentionRate ?? 0);
+      setContactPerson(v.contactPerson || "");
+      setNotes(v.notes || "");
+      setItems(Array.isArray(v.items) && v.items.length ? v.items.map((it) => ({ description: it.description || "", qty: it.qty ?? 1, unit: it.unit || "EA", unitPrice: it.unitPrice ?? "" })) : [emptyItem()]);
+    }).catch(() => { if (alive) setErr("Could not load the invoice to edit."); });
+    return () => { alive = false; };
+  }, [invoice?.id]);
 
   const setItem = (i, k, v) => setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
   const addItem = () => setItems((a) => [...a, emptyItem()]);
@@ -150,8 +186,8 @@ function InvoiceForm({ onClose, onSaved }) {
     if (clean.length === 0) return setErr("Add at least one line item.");
     setBusy(true); setErr("");
     try {
-      const res = await fetch("/api/invoices", {
-        method: "POST", headers: { "content-type": "application/json" },
+      const res = await fetch(isEdit ? `/api/invoices/${invoice.id}` : "/api/invoices", {
+        method: isEdit ? "PATCH" : "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ clientName, subject, ref, fileNo, dueDate, vatRate: Number(vatRate), retentionRate: Number(retentionRate), contactPerson, notes, items: clean }),
       });
       const d = await res.json();
@@ -166,14 +202,14 @@ function InvoiceForm({ onClose, onSaved }) {
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(22,19,16,.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" }}>
       <div onClick={(e) => e.stopPropagation()} className="card" style={{ maxWidth: 760, width: "100%", padding: 18, background: "#fff", marginTop: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>New invoice</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>{isEdit ? `Edit invoice ${invoice.number || ""}` : "New invoice"}</h2>
           <button onClick={onClose} style={{ background: "none", border: 0, fontSize: 22, color: MUTE, cursor: "pointer" }}>×</button>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
             <label style={lab}>Client</label>
-            <input className="input" list="inv-clients" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client name" />
+            <input className="input" list="inv-clients" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client name" disabled={isEdit} title={isEdit ? "The client can't be changed on an existing invoice" : undefined} />
             <datalist id="inv-clients">{clients.map((c) => <option key={c.id} value={c.name} />)}</datalist>
           </div>
           <div><label style={lab}>Contact person</label><input className="input" value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} placeholder="Attn:" /></div>
@@ -216,7 +252,7 @@ function InvoiceForm({ onClose, onSaved }) {
         {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
-          <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise invoice"}</button>
+          <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Saving…" : isEdit ? "Save changes" : "Raise invoice"}</button>
         </div>
       </div>
     </div>

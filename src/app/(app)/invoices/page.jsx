@@ -9,5 +9,5 @@ export default async function InvoicesPage() {
   const claims = await getCurrentUser();
   if (!claims) redirect("/login");
   if (!canSeeInvoices(claims)) redirect("/dashboard");
-  return <Invoices profile={{ role: claims.role, roles: claims.roles, name: claims.name }} />;
+  return <Invoices profile={{ id: claims.sub, role: claims.role, roles: claims.roles, name: claims.name }} />;
 }
