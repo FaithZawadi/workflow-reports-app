@@ -49,16 +49,6 @@ export default function MrfForms({ profile }) {
     if (!res.ok) return setErr(d.error || "Could not submit the draft.");
     load();
   };
-
-  // Admin-only: remove a test / unwanted requisition for good.
-  const del = async (pr) => {
-    if (typeof window !== "undefined" && !window.confirm(`Delete requisition ${pr.number}? This can’t be undone.`)) return;
-    setErr("");
-    const res = await fetch(`/api/purchase-requests/${pr.id}`, { method: "DELETE" });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) return setErr(d.error || "Could not delete the requisition.");
-    load();
-  };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [status]);
 
   return (
@@ -134,9 +124,6 @@ export default function MrfForms({ profile }) {
                             )}
                             {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) && (
                               <button className="btn btn-primary" onClick={() => submitDraft(pr)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>➤ Submit</button>
-                            )}
-                            {isAdmin && (
-                              <button className="btn" onClick={() => del(pr)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: FAIL }}>🗑 Delete</button>
                             )}
                           </div>
                         </td>

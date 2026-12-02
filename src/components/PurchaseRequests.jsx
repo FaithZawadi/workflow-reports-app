@@ -52,16 +52,6 @@ export default function PurchaseRequests({ profile }) {
     if (!res.ok) return setErr(d.error || "Could not update the request.");
     load();
   };
-
-  // Admin-only: delete a test / unwanted request for good.
-  const del = async (pr) => {
-    if (typeof window !== "undefined" && !window.confirm(`Delete request ${pr.number}? This can’t be undone.`)) return;
-    setErr("");
-    const res = await fetch(`/api/purchase-requests/${pr.id}`, { method: "DELETE" });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) return setErr(d.error || "Could not delete the request.");
-    load();
-  };
   const decline = (pr) => {
     const comment = typeof window !== "undefined" ? window.prompt("Reason for declining this request:") : "";
     if (comment && comment.trim()) doAction(pr, "decline", { comment: comment.trim() });
@@ -147,9 +137,6 @@ export default function PurchaseRequests({ profile }) {
                         ) : null}
                         {pr.status === "PENDING" && !canReview ? (
                           <button className="btn" onClick={() => doAction(pr, "cancel")} style={{ fontSize: 12, color: WAIT }}>Cancel</button>
-                        ) : null}
-                        {isAdmin ? (
-                          <>{" "}<button className="btn" onClick={() => del(pr)} style={{ fontSize: 12, color: FAIL }}>🗑 Delete</button></>
                         ) : null}
                       </td>
                     </tr>

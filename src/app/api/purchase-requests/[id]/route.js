@@ -94,21 +94,3 @@ export async function PATCH(req, { params }) {
   await recordAudit({ actor: user, action: "UPDATE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `Purchase request ${pr.number} edited by ${user.name}` });
   return Response.json({ ok: true, status: updated.status });
 }
-
-// DELETE — remove a requisition / purchase request (e.g. test data). Admins
-// only. The record has no FK children (items are stored inline, the LPO is a
-// snapshot), so a plain delete is safe.
-export async function DELETE(_req, { params }) {
-  let user;
-  try {
-    user = await requireUser();
-  } catch (res) {
-    return res;
-  }
-  if (!rolesOf(user).includes("ADMIN")) return Response.json({ error: "Only an admin can delete a requisition." }, { status: 403 });
-  const pr = await prisma.purchaseRequest.findUnique({ where: { id: params.id }, select: { id: true, number: true } });
-  if (!pr) return Response.json({ error: "Request not found." }, { status: 404 });
-  await prisma.purchaseRequest.delete({ where: { id: pr.id } });
-  await recordAudit({ actor: user, action: "DELETE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `Purchase request ${pr.number} deleted by ${user.name}` });
-  return Response.json({ ok: true });
-}
