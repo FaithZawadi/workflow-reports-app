@@ -106,7 +106,7 @@ function ClockLog() {
   const [site, setSite] = useState("");
   const [q, setQ] = useState("");
   const [events, setEvents] = useState([]);
-  const [withPhotos, setWithPhotos] = useState(false);
+  const [withPhotos, setWithPhotos] = useState(true);
   const [busy, setBusy] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit", hour12: true });

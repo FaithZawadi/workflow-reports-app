@@ -33,13 +33,14 @@ export const SCHEDULE_MANAGER_ROLES = [
 
 // The staff roles a non-admin manager may create or edit (never admins or other
 // managers).
-export const MANAGER_ASSIGNABLE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES"];
+export const MANAGER_ASSIGNABLE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "FOREMAN"];
 
 export const ALL_ROLES = [
   "TECHNICIAN",
   "ENGINEER",
   "SUPERVISOR",
   "SALES",
+  "FOREMAN",
   "MANAGER",
   "PROJECT_MANAGER",
   "TECHNICAL_MANAGER",
@@ -121,8 +122,16 @@ export const canApproveQuotes = (input) => intersects(input, QUOTE_APPROVER_ROLE
 // Attendance / clocking is run by a manager (a registered workflow user). Only
 // these roles may open the clocking station, register workers, and see the
 // attendance reports. The workers who clock in/out are NOT system users.
-export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "MANAGING_DIRECTOR"];
+export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "MANAGING_DIRECTOR", "FOREMAN"];
 export const canManageAttendance = (input) => intersects(input, ATTENDANCE_MANAGER_ROLES);
+
+// FOREMAN — a clocking-only login. A foreman runs the clocking station (register
+// & clock site workers) and nothing else; they are not staff. A user who holds
+// ONLY the FOREMAN role is locked to /clock (see the app layout).
+export const isForemanOnly = (input) => {
+  const roles = rolesOf(input);
+  return roles.length > 0 && roles.every((r) => r === "FOREMAN");
+};
 
 // A short shift (clock-out within the first quarter) is held until the Managing
 // Director approves it. The MD (and admin as backstop) can approve or reject.

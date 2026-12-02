@@ -23,6 +23,19 @@ export default function ReportDetail({ serial, profile }) {
   const [signLink, setSignLink] = useState(null);
   const [signBusy, setSignBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const isAdmin = profile?.role === "ADMIN" || (Array.isArray(profile?.roles) && profile.roles.includes("ADMIN"));
+  const del = async () => {
+    if (typeof window !== "undefined" && !window.confirm(`Permanently delete report ${serial}? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/reports/${serial}`, { method: "DELETE" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(d.error || "Could not delete the report."); setDeleting(false); return; }
+      if (typeof window !== "undefined") window.location.href = "/dashboard";
+    } catch { setErr("Network problem — try again."); setDeleting(false); }
+  };
 
   const getSignLink = async () => {
     setSignBusy(true);
@@ -145,12 +158,14 @@ export default function ReportDetail({ serial, profile }) {
           <IdChip label="Weighbridge" value={rep.weighbridgeId || "not stated"} mono />
           <GeofenceChip rep={rep} />
         </div>
-        <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>
-          by <b>{rep.authorName}</b> · {new Date(rep.reportDate || rep.createdAt).toLocaleDateString()}
-          {(profile?.role === "ADMIN" || (Array.isArray(profile?.roles) && profile.roles.includes("ADMIN"))) &&
-          rep.reportDate && new Date(rep.reportDate).toDateString() !== new Date(rep.createdAt).toDateString() ? (
+        <div className="muted" style={{ marginTop: 6, fontSize: 12, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>by <b>{rep.authorName}</b> · {new Date(rep.reportDate || rep.createdAt).toLocaleDateString()}
+          {isAdmin && rep.reportDate && new Date(rep.reportDate).toDateString() !== new Date(rep.createdAt).toDateString() ? (
             <span title={`Filed on ${new Date(rep.createdAt).toLocaleString()}`}> · <b>backdated</b> (filed {new Date(rep.createdAt).toLocaleDateString()})</span>
-          ) : null}
+          ) : null}</span>
+          {isAdmin && (
+            <button onClick={del} disabled={deleting} title="Delete this report (admin only)" style={{ border: "1px solid #e4b4ad", background: "#fff", color: FAIL, fontWeight: 800, fontSize: 11.5, padding: "3px 10px", borderRadius: 8, cursor: "pointer" }}>{deleting ? "Deleting…" : "🗑 Delete report"}</button>
+          )}
         </div>
 
         {/* Approval route — who must review/approve. Shown to everyone; only the

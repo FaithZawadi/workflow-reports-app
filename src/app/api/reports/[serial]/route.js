@@ -160,3 +160,22 @@ export async function PATCH(req, { params }) {
 
   return Response.json({ ok: true });
 }
+
+// DELETE — remove a report (e.g. a test report). Admins only. Related photos,
+// attachments and trail events are removed via the schema's onDelete: Cascade.
+export async function DELETE(_req, { params }) {
+  let user;
+  try {
+    user = await requireUser();
+  } catch (res) {
+    return res;
+  }
+  if (!rolesOf(user).includes("ADMIN")) return Response.json({ error: "Only an admin can delete a report." }, { status: 403 });
+
+  const report = await prisma.report.findUnique({ where: { serial: params.serial }, select: { serial: true, template: true } });
+  if (!report) return Response.json({ error: "Report not found." }, { status: 404 });
+
+  await prisma.report.delete({ where: { serial: params.serial } });
+  await recordAudit({ actor: user, action: "DELETE", entity: "REPORT", entityId: report.serial, summary: `Deleted ${report.template} ${report.serial}` });
+  return Response.json({ ok: true });
+}
