@@ -4,6 +4,7 @@ import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 import PdfPreview from "./PdfPreview";
 
 const STATUS_CHIP = {
+  DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
   PENDING: { label: "Awaiting review", bg: "#fff3d6", color: "#8a6d00" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   DECLINED: { label: "Declined", bg: "#fdecec", color: "#C62828" },
@@ -26,6 +27,8 @@ export default function PurchaseRequests({ profile }) {
   const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
   const canReview = PR_REVIEW_ROLES.some((r) => myRoles.includes(r));
   const canRaiseLpo = LPO_CREATE_ROLES.some((r) => myRoles.includes(r));
+  const isAdmin = myRoles.includes("ADMIN");
+  const myId = profile?.id;
 
   const load = async () => {
     setErr("");
@@ -75,6 +78,7 @@ export default function PurchaseRequests({ profile }) {
         <input className="input" placeholder="Search number, title, supplier…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} style={{ flex: "1 1 240px" }} />
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
+          <option value="DRAFT">Drafts</option>
           <option value="PENDING">Awaiting review</option>
           <option value="APPROVED">Approved</option>
           <option value="CONVERTED">Raised as LPO</option>
@@ -119,6 +123,9 @@ export default function PurchaseRequests({ profile }) {
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
                         <button className="btn" onClick={() => setPreview(pr)} style={{ fontSize: 12 }}>👁 Preview</button>{" "}
                         <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>⬇</a>{" "}
+                        {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) ? (
+                          <button className="btn btn-primary" onClick={() => doAction(pr, "submit")} style={{ fontSize: 12 }}>➤ Submit</button>
+                        ) : null}
                         {pr.status === "PENDING" && canReview ? (
                           <>
                             <button className="btn" onClick={() => doAction(pr, "approve")} style={{ fontSize: 12, color: PASS }}>Approve</button>{" "}
@@ -164,14 +171,14 @@ function RequestForm({ onClose, onSaved }) {
   const removeItem = (i) => setItems((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
   const estTotal = useMemo(() => items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.estUnitPrice) || 0), 0), [items]);
 
-  const save = async () => {
+  const save = async (draft = false) => {
     const clean = items.filter((it) => it.description.trim());
-    if (clean.length === 0) return setErr("Add at least one item you need.");
+    if (!draft && clean.length === 0) return setErr("Add at least one item you need.");
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean }),
+        body: JSON.stringify({ title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean, draft }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -221,7 +228,8 @@ function RequestForm({ onClose, onSaved }) {
         {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
-          <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Submitting…" : "Submit request"}</button>
+          <button className="btn" onClick={() => save(true)} disabled={busy} style={{ flex: 1, fontWeight: 700 }}>{busy ? "Saving…" : "Save draft"}</button>
+          <button className="btn btn-primary" onClick={() => save(false)} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Submitting…" : "Submit request"}</button>
         </div>
       </div>
     </div>

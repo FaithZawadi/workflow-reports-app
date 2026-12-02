@@ -172,15 +172,15 @@ function LpoForm({ onClose, onSaved }) {
     return { subtotal, vatAmount, grandTotal: subtotal + vatAmount };
   }, [items, vatRate]);
 
-  const save = async () => {
+  const save = async (draft = false) => {
     if (!supplierName.trim()) return setErr("Enter the supplier.");
     const clean = items.filter((it) => it.description.trim());
-    if (clean.length === 0) return setErr("Add at least one line item.");
+    if (!draft && clean.length === 0) return setErr("Add at least one line item.");
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/lpos", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ supplierName, supplierContact, supplierTel, supplierPin, subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate, paymentTerms, vatRate: Number(vatRate), notes, items: clean }),
+        body: JSON.stringify({ supplierName, supplierContact, supplierTel, supplierPin, subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate, paymentTerms, vatRate: Number(vatRate), notes, items: clean, ...(draft ? { status: "DRAFT" } : {}) }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -239,7 +239,8 @@ function LpoForm({ onClose, onSaved }) {
         {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
-          <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
+          <button className="btn" onClick={() => save(true)} disabled={busy} style={{ flex: 1, fontWeight: 700 }}>{busy ? "Saving…" : "Save draft"}</button>
+          <button className="btn btn-primary" onClick={() => save(false)} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
         </div>
       </div>
     </div>

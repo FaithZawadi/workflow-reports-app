@@ -37,7 +37,13 @@ export async function GET(req) {
   const status = searchParams.get("status");
   const q = (searchParams.get("q") || "").trim();
   const where = { AND: [] };
-  if (!canReview(user)) where.AND.push({ requestedById: user.sub || "__none__" });
+  const isAdmin = rolesOf(user).includes("ADMIN");
+  if (!canReview(user)) {
+    where.AND.push({ requestedById: user.sub || "__none__" }); // non-reviewers see only their own (incl. own drafts)
+  } else if (!isAdmin) {
+    // reviewers see all submitted requests, but a DRAFT stays private to its author
+    where.AND.push({ OR: [{ status: { not: "DRAFT" } }, { requestedById: user.sub || "__none__" }] });
+  }
   if (status && status !== "all") where.AND.push({ status });
   if (q) {
     where.AND.push({
@@ -91,7 +97,7 @@ export async function POST(req) {
   const created = await prisma.purchaseRequest.create({
     data: {
       number,
-      status: "PENDING",
+      status: body.draft === true ? "DRAFT" : "PENDING",
       requestedByName: user.name,
       requestedById: user.sub || null,
       title: String(body.title || "").trim() || null,

@@ -925,6 +925,7 @@ model PurchaseRequest {
 }
 
 enum PrStatus {
+  DRAFT // saved but not yet submitted for review — editable by the creator
   PENDING // awaiting a manager's review
   APPROVED // approved — ready to be raised as an LPO
   DECLINED // a manager declined it

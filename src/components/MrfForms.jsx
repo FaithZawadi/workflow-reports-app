@@ -8,6 +8,7 @@ import PdfPreview from "./PdfPreview";
 // QSL-A2 layout, then open or print its MRF. The records are the same purchase
 // requests, shown here as forms.
 const STATUS_CHIP = {
+  DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
   PENDING: { label: "Awaiting review", bg: "#fff3d6", color: "#8a6d00" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   DECLINED: { label: "Declined", bg: "#fdecec", color: "#C62828" },
@@ -20,6 +21,8 @@ const PAY_MODES = ["", "Cash", "Cheque", "Bank transfer", "M-Pesa", "Credit / on
 const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
 
 export default function MrfForms({ profile }) {
+  const isAdmin = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).includes("ADMIN");
+  const myId = profile?.id;
   const [requests, setRequests] = useState(null);
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
@@ -38,6 +41,14 @@ export default function MrfForms({ profile }) {
     if (!res.ok) return setErr(d.error || "Could not load forms.");
     setRequests(d.requests || []);
   };
+
+  const submitDraft = async (pr) => {
+    setErr("");
+    const res = await fetch(`/api/purchase-requests/${pr.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "submit" }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setErr(d.error || "Could not submit the draft.");
+    load();
+  };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [status]);
 
   return (
@@ -54,6 +65,7 @@ export default function MrfForms({ profile }) {
         <input className="input" placeholder="Search serial, project, requester…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} style={{ flex: "1 1 240px" }} />
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
+          <option value="DRAFT">Drafts</option>
           <option value="PENDING">Awaiting review</option>
           <option value="APPROVED">Approved</option>
           <option value="CONVERTED">Raised as LPO</option>
@@ -103,12 +115,17 @@ export default function MrfForms({ profile }) {
                         <td style={{ padding: "8px 10px" }}>
                           <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 8px", borderRadius: 999, background: chip.bg, color: chip.color }}>{chip.label}</span>
                         </td>
-                        <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
-                          <button className="btn btn-primary" onClick={() => setPreview(pr)} style={{ fontSize: 12 }}>👁 Preview MRF</button>{" "}
-                          <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>⬇ Download</a>{" "}
-                          {pr.status === "PENDING" && (
-                            <button className="btn" onClick={() => setEditing(editing === pr.id ? null : pr.id)} style={{ fontSize: 12 }}>{editing === pr.id ? "Close" : "Edit form"}</button>
-                          )}
+                        <td style={{ padding: "8px 10px" }}>
+                          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                            <button className="btn btn-primary" onClick={() => setPreview(pr)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>👁 Preview</button>
+                            <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, padding: "6px 12px", textDecoration: "none", whiteSpace: "nowrap" }}>⬇ Download</a>
+                            {((pr.requestedById === myId && (pr.status === "PENDING" || pr.status === "DRAFT")) || isAdmin) && (
+                              <button className="btn" onClick={() => setEditing(editing === pr.id ? null : pr.id)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>{editing === pr.id ? "✕ Close" : "✎ Edit form"}</button>
+                            )}
+                            {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) && (
+                              <button className="btn btn-primary" onClick={() => submitDraft(pr)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>➤ Submit</button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                       {editing === pr.id && (
@@ -204,14 +221,14 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
   const removeItem = (i) => setItems((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
   const estTotal = useMemo(() => items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.estUnitPrice) || 0), 0), [items]);
 
-  const save = async () => {
+  const save = async (draft = false) => {
     const clean = items.filter((it) => it.description.trim());
-    if (clean.length === 0) return setErr("Add at least one item to requisition.");
+    if (!draft && clean.length === 0) return setErr("Add at least one item to requisition.");
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount, requiredBy, items: clean }),
+        body: JSON.stringify({ title, projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount, requiredBy, items: clean, draft }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -271,7 +288,8 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
         {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
-          <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Submitting…" : "Submit requisition"}</button>
+          <button className="btn" onClick={() => save(true)} disabled={busy} style={{ flex: 1, fontWeight: 700 }}>{busy ? "Saving…" : "Save draft"}</button>
+          <button className="btn btn-primary" onClick={() => save(false)} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Submitting…" : "Submit requisition"}</button>
         </div>
       </div>
     </div>

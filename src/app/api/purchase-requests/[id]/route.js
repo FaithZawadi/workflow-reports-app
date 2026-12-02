@@ -41,6 +41,16 @@ export async function PATCH(req, { params }) {
   const action = body.action;
   const now = new Date();
   const mine = pr.requestedById && pr.requestedById === user.sub;
+  const isAdmin = rolesOf(user).includes("ADMIN");
+
+  // Submit a draft for review (creator or admin): DRAFT -> PENDING.
+  if (action === "submit") {
+    if (!mine && !isAdmin) return Response.json({ error: "Only the requester or an admin can submit this draft." }, { status: 403 });
+    if (pr.status !== "DRAFT") return Response.json({ error: "Only a draft can be submitted." }, { status: 400 });
+    const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: "PENDING" } });
+    await recordAudit({ actor: user, action: "UPDATE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `Purchase request ${pr.number} submitted for review by ${user.name}` });
+    return Response.json({ ok: true, status: updated.status });
+  }
 
   if (action === "approve" || action === "decline") {
     if (!canReview(user)) return Response.json({ error: "Only a manager can review purchase requests." }, { status: 403 });
@@ -63,9 +73,9 @@ export async function PATCH(req, { params }) {
     return Response.json({ ok: true, status: updated.status });
   }
 
-  // Edit (requester, while pending).
-  if (!mine) return Response.json({ error: "Only the requester can edit this." }, { status: 403 });
-  if (pr.status !== "PENDING") return Response.json({ error: "A reviewed request can't be edited." }, { status: 400 });
+  // Edit — the requester (while a draft or pending) or an admin (at any time).
+  if (!mine && !isAdmin) return Response.json({ error: "Only the requester or an admin can edit this." }, { status: 403 });
+  if (!isAdmin && !["PENDING", "DRAFT"].includes(pr.status)) return Response.json({ error: "A reviewed request can't be edited." }, { status: 400 });
   const data = {};
   for (const k of ["title", "justification", "suggestedSupplier", "projectName", "projectNumber", "storeName", "checkedByName", "paymentMode", "paymentTerms", "payeeName", "paymentAccount"]) if (body[k] !== undefined) data[k] = String(body[k] || "").trim() || null;
   if (body.requiredBy !== undefined) {
