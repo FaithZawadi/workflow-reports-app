@@ -6,7 +6,7 @@ import { renderInvoicePdf } from "@/lib/invoicePdf";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const FINANCE_ROLES = [...MANAGER_ROLES, "ADMIN"];
+const FINANCE_ROLES = [...MANAGER_ROLES, "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 
 // GET /api/invoices/[id]/pdf — the invoice as a PDF (staff only). ?download=1
 // forces a file download; default is inline view.

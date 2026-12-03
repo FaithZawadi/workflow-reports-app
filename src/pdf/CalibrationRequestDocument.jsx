@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import "./fonts";
 import { PdfHeader, PdfFooter, TitlePill } from "./shared";
 
 const GOLD = "#F5A800";
@@ -16,9 +17,9 @@ const STATUS = {
 };
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: COAL },
   brandGold: { color: GOLD },
   accred: { fontSize: 6.5, color: MUTE, marginTop: 2, fontFamily: "Courier" },
   contact: { fontSize: 6.5, color: MUTE, marginTop: 1 },
@@ -27,26 +28,26 @@ const s = StyleSheet.create({
   mono: { fontSize: 8, fontFamily: "Courier", marginTop: 1 },
   rule: { borderBottomWidth: 2, borderBottomColor: COAL, marginTop: 5, marginBottom: 6 },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 2 },
-  title: { fontSize: 12.5, fontFamily: "Helvetica-Bold", textTransform: "uppercase", flex: 1, marginRight: 10 },
-  statusBadge: { fontSize: 8, fontFamily: "Helvetica-Bold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
+  title: { fontSize: 12.5, fontFamily: "QSansBold", textTransform: "uppercase", flex: 1, marginRight: 10 },
+  statusBadge: { fontSize: 8, fontFamily: "QSansBold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
   lab: { fontSize: 8, color: MUTE, marginBottom: 6 },
   sectionBar: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#8A6A00", paddingBottom: 3, marginTop: 10, marginBottom: 6 },
   swatch: { width: 6, height: 6, backgroundColor: GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
   row: { flexDirection: "row" },
-  key: { backgroundColor: "#F5EEDD", fontFamily: "Helvetica-Bold", padding: 3, width: "22%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
+  key: { backgroundColor: "#F5EEDD", fontFamily: "QSansBold", padding: 3, width: "22%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
   val: { padding: 3, width: "78%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
-  th: { backgroundColor: COAL, color: "#fff", fontSize: 7, padding: 3, fontFamily: "Helvetica-Bold", borderRightWidth: 0.5, borderColor: "#2c2720" },
+  th: { backgroundColor: COAL, color: "#fff", fontSize: 7, padding: 3, fontFamily: "QSansBold", borderRightWidth: 0.5, borderColor: "#2c2720" },
   td: { fontSize: 7.5, padding: 3, borderWidth: 0.5, borderColor: "#D9D2C4" },
   note: { marginTop: 8, padding: 6, borderWidth: 1, borderColor: GOLD, backgroundColor: "#FCF7EA" },
-  noteText: { fontSize: 8, color: INK, fontFamily: "Helvetica-Bold" },
+  noteText: { fontSize: 8, color: INK, fontFamily: "QSansBold" },
   noteSub: { fontSize: 7.5, color: MUTE, marginTop: 2 },
   footer: { position: "absolute", bottom: 16, left: 32, right: 32, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 4, alignItems: "center" },
   footText: { fontSize: 6.5, color: MUTE, fontFamily: "Courier", textAlign: "center" },
   qrBlock: { flexDirection: "row", alignItems: "center", marginTop: 12, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: "#E4DCCB" },
   qrImg: { width: 68, height: 68, marginRight: 10 },
   qrText: { flex: 1 },
-  qrTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
+  qrTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
   qrSub: { fontSize: 7.5, color: MUTE, marginTop: 2, lineHeight: 1.3, maxWidth: 260 },
 });
 
@@ -190,7 +191,7 @@ export function CalibrationRequestDocument({ request, logoSrc, qrSrc }) {
         <View style={s.sectionBar}><View style={s.swatch} /><Text style={s.sectionTitle}>Decision &amp; authorization</Text></View>
         <View style={s.row}>
           <Text style={s.key}>Decision</Text>
-          <Text style={[s.val, { fontFamily: "Helvetica-Bold", color: st.color }]}>{st.label}</Text>
+          <Text style={[s.val, { fontFamily: "QSansBold", color: st.color }]}>{st.label}</Text>
         </View>
         {request.decisionReason ? (
           <View style={s.row}><Text style={s.key}>Reason</Text><Text style={s.val}>{request.decisionReason}</Text></View>

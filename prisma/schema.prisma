@@ -906,11 +906,24 @@ model PurchaseRequest {
   currency          String  @default("KES")
   estTotal          Float   @default(0) // estimated total from the est. prices
 
-  // Manager review.
+  // Manager review. reviewedBy* hold the LAST action (the final approver or the
+  // decliner); reviewComment holds a decline reason.
   reviewedByName String?
   reviewedById   String?
   reviewedAt     DateTime?
   reviewComment  String?
+
+  // Three-stage approval trail: Head of Department -> Chief Finance Officer ->
+  // Managing Director. Each stage records who signed it off and when.
+  hodApprovedByName String?
+  hodApprovedById   String?
+  hodApprovedAt     DateTime?
+  cfoApprovedByName String?
+  cfoApprovedById   String?
+  cfoApprovedAt     DateTime?
+  mdApprovedByName  String?
+  mdApprovedById    String?
+  mdApprovedAt      DateTime?
 
   // The LPO raised from this request (snapshot ids — no FK).
   lpoId     String?
@@ -926,9 +939,12 @@ model PurchaseRequest {
 
 enum PrStatus {
   DRAFT // saved but not yet submitted for review — editable by the creator
-  PENDING // awaiting a manager's review
-  APPROVED // approved — ready to be raised as an LPO
-  DECLINED // a manager declined it
+  PENDING // legacy single-stage pending (kept for any in-flight rows) — HOD stage
+  PENDING_HOD // awaiting the Head of Department (a manager)
+  PENDING_CFO // awaiting the Chief Finance Officer
+  PENDING_MD // awaiting the Managing Director
+  APPROVED // fully approved (all three stages) — ready to be raised as an LPO
+  DECLINED // declined at one of the stages
   CONVERTED // an LPO has been raised from it
   CANCELLED // withdrawn by the requester
 }

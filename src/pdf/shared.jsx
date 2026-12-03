@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY } from "@/lib/company";
 import { R, TopBar, RefinedHeader, RefinedFooter, TitlePill, SectionHead } from "./refined";
 
@@ -22,7 +23,7 @@ const h = StyleSheet.create({
   // shared header reads as one family.
   sectionBar: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: R.GOLD_DK, paddingBottom: 3, marginTop: 10, marginBottom: 6 },
   swatch: { width: 6, height: 6, backgroundColor: R.GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: R.MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", color: R.MUTE, letterSpacing: 1, textTransform: "uppercase" },
 });
 export const sectionStyles = h;
 

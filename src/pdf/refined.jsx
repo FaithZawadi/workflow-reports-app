@@ -1,6 +1,10 @@
 import React from "react";
 import { Text, View, StyleSheet, Image } from "@react-pdf/renderer";
 import { COMPANY } from "@/lib/company";
+// Registers the embedded "QSans"/"QSansBold" text font. Every PDF document
+// imports this module (directly or via shared/refined), so the font is always
+// available. See fonts.js for why embedding is needed (dropped "ff"/"fi").
+import "./fonts";
 
 // ============================================================================
 // Refined document design system — one shared visual language for every QSL PDF
@@ -52,42 +56,42 @@ const s = StyleSheet.create({
   hRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   hLeft: { flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 16 },
   logo: { width: 86, height: 70, objectFit: "contain", marginRight: 14 },
-  brand: { fontSize: 12.5, fontFamily: "Helvetica-Bold", color: R.COAL, letterSpacing: 0.2, marginBottom: 2.5 },
+  brand: { fontSize: 12.5, fontFamily: "QSansBold", color: R.COAL, letterSpacing: 0.2, marginBottom: 2.5 },
   brandGold: { color: R.GOLD_DK },
   hText: { flex: 1, paddingTop: 1 },
   contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3 },
-  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 1.5, fontFamily: "Helvetica-Bold" },
+  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 1.5, fontFamily: "QSansBold" },
   // Thin vertical divider between the address block and the meta block.
   hDivider: { width: 0.8, alignSelf: "stretch", backgroundColor: R.HAIR, marginRight: 14 },
   hRight: { width: 176 },
   metaRow: { flexDirection: "row", alignItems: "baseline", marginBottom: 4 },
-  metaK: { fontSize: 7.4, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.3, width: 56 },
-  metaV: { fontSize: 9, fontFamily: "Helvetica-Bold", color: R.COAL, flex: 1 },
+  metaK: { fontSize: 7.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.3, width: 56 },
+  metaV: { fontSize: 9, fontFamily: "QSansBold", color: R.COAL, flex: 1 },
   metaVMono: { fontSize: 8.6, fontFamily: "Courier-Bold", color: R.COAL, flex: 1 },
   headRule: { borderBottomWidth: 1.2, borderBottomColor: R.COAL, marginTop: 9 },
 
   // ---- title pill ---------------------------------------------------------
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, marginBottom: 10 },
   pill: { backgroundColor: R.COAL, paddingVertical: 7, paddingHorizontal: 16, borderRadius: 3 },
-  pillText: { fontSize: 15, fontFamily: "Helvetica-Bold", color: R.GOLD, letterSpacing: 2.5, textTransform: "uppercase" },
+  pillText: { fontSize: 15, fontFamily: "QSansBold", color: R.GOLD, letterSpacing: 2.5, textTransform: "uppercase" },
   badge: { paddingVertical: 4, paddingHorizontal: 9, borderRadius: 3 },
-  badgeText: { fontSize: 8, fontFamily: "Helvetica-Bold", letterSpacing: 0.6, textTransform: "uppercase" },
+  badgeText: { fontSize: 8, fontFamily: "QSansBold", letterSpacing: 0.6, textTransform: "uppercase" },
 
   // ---- section head -------------------------------------------------------
   secHead: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: R.GOLD_DK, paddingBottom: 3, marginBottom: 6 },
   secSquare: { width: 6, height: 6, backgroundColor: R.GOLD, marginRight: 6 },
-  secLabel: { fontSize: 8, fontFamily: "Helvetica-Bold", color: R.MUTE, letterSpacing: 1, textTransform: "uppercase" },
-  secCount: { fontSize: 7.5, color: R.FAINT, fontFamily: "Helvetica-Bold", marginLeft: 4 },
+  secLabel: { fontSize: 8, fontFamily: "QSansBold", color: R.MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  secCount: { fontSize: 7.5, color: R.FAINT, fontFamily: "QSansBold", marginLeft: 4 },
 
   // ---- key/value table ----------------------------------------------------
   kv: {},
   kvRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: R.HAIR, minHeight: 17, alignItems: "stretch" },
-  kvK: { backgroundColor: "#F7F4EC", paddingVertical: 4, paddingHorizontal: 7, fontSize: 7, fontFamily: "Helvetica-Bold", color: R.MUTE, letterSpacing: 0.4, textTransform: "uppercase", justifyContent: "center" },
+  kvK: { backgroundColor: "#F7F4EC", paddingVertical: 4, paddingHorizontal: 7, fontSize: 7, fontFamily: "QSansBold", color: R.MUTE, letterSpacing: 0.4, textTransform: "uppercase", justifyContent: "center" },
   kvV: { paddingVertical: 4, paddingHorizontal: 8, fontSize: 8.6, color: R.INK, justifyContent: "center", flex: 1 },
 
   // ---- items table --------------------------------------------------------
   itHeadRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: R.COAL, paddingBottom: 4, paddingTop: 2 },
-  itHeadCell: { fontSize: 7, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: 5 },
+  itHeadCell: { fontSize: 7, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: 5 },
   itRow: { flexDirection: "row", alignItems: "stretch", minHeight: 20, borderBottomWidth: 0.5, borderBottomColor: R.HAIR },
   itCell: { fontSize: 8.4, color: R.INK, paddingVertical: 5, paddingHorizontal: 5, justifyContent: "center" },
   itCellNum: { fontSize: 8.2, color: R.INK, fontFamily: "Courier", paddingVertical: 5, paddingHorizontal: 5, justifyContent: "center", textAlign: "right" },
@@ -97,42 +101,42 @@ const s = StyleSheet.create({
   totWrap: { width: "48%" },
   totRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4.5, paddingHorizontal: 4, borderBottomWidth: 0.5, borderBottomColor: R.HAIR },
   totK: { fontSize: 8.6, color: R.MUTE },
-  totKStrong: { fontSize: 8.8, color: R.INK, fontFamily: "Helvetica-Bold" },
+  totKStrong: { fontSize: 8.8, color: R.INK, fontFamily: "QSansBold" },
   totV: { fontSize: 8.8, color: R.INK, fontFamily: "Courier" },
   totVStrong: { fontSize: 8.8, color: R.INK, fontFamily: "Courier-Bold" },
   grand: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: R.COAL, paddingVertical: 8, paddingHorizontal: 12, marginTop: 4 },
-  grandK: { fontSize: 11, color: R.GOLD, fontFamily: "Helvetica-Bold", letterSpacing: 0.5 },
-  grandV: { fontSize: 13, color: "#fff", fontFamily: "Helvetica-Bold" },
+  grandK: { fontSize: 11, color: R.GOLD, fontFamily: "QSansBold", letterSpacing: 0.5 },
+  grandV: { fontSize: 13, color: "#fff", fontFamily: "QSansBold" },
 
   // ---- QR summary ---------------------------------------------------------
   qrSum: { flexDirection: "row", alignItems: "flex-start", width: "46%" },
   qrImg: { width: 72, height: 72, marginRight: 10 },
-  qrTitle: { fontSize: 8.6, fontFamily: "Helvetica-Bold", color: R.INK },
+  qrTitle: { fontSize: 8.6, fontFamily: "QSansBold", color: R.INK },
   qrSub: { fontSize: 7.4, color: R.MUTE, marginTop: 3, lineHeight: 1.35 },
 
   // ---- payment grid -------------------------------------------------------
-  payLabel: { fontSize: 6.8, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 4 },
+  payLabel: { fontSize: 6.8, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 4 },
   payGrid: { borderWidth: 0.6, borderColor: R.HAIR, borderRadius: 2 },
   payBand: { flexDirection: "row" },
   payCell: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", paddingVertical: 6, paddingHorizontal: 7, borderRightWidth: 0.5, borderRightColor: R.HAIR },
-  payCK: { fontSize: 6.4, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.5, textTransform: "uppercase", marginRight: 5 },
-  payCV: { fontSize: 8.4, fontFamily: "Helvetica-Bold", color: R.COAL },
+  payCK: { fontSize: 6.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.5, textTransform: "uppercase", marginRight: 5 },
+  payCV: { fontSize: 8.4, fontFamily: "QSansBold", color: R.COAL },
 
   // ---- terms --------------------------------------------------------------
-  termsLabel: { fontSize: 6.8, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 5 },
+  termsLabel: { fontSize: 6.8, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 5 },
   termRow: { flexDirection: "row", marginBottom: 4 },
-  termNo: { fontSize: 8.4, fontFamily: "Helvetica-Bold", color: R.COAL, width: 16 },
+  termNo: { fontSize: 8.4, fontFamily: "QSansBold", color: R.COAL, width: 16 },
   termText: { fontSize: 8.4, color: R.INK, flex: 1, lineHeight: 1.35 },
 
   // ---- footer -------------------------------------------------------------
   footer: { position: "absolute", bottom: 20, left: 34, right: 34 },
   footRule: { borderBottomWidth: 1.2, borderBottomColor: R.GOLD_DK, marginBottom: 5 },
-  footIso: { fontSize: 7, fontFamily: "Helvetica-Bold", color: R.COAL, textAlign: "center", letterSpacing: 0.3 },
+  footIso: { fontSize: 7, fontFamily: "QSansBold", color: R.COAL, textAlign: "center", letterSpacing: 0.3 },
   footSub: { fontSize: 6.6, fontFamily: "Courier", color: R.FAINT, textAlign: "center", marginTop: 3 },
   footNote: { fontSize: 6.6, color: R.MUTE, textAlign: "center", marginTop: 3 },
   verifyBox: { position: "absolute", bottom: 54, right: 34, alignItems: "center" },
   verifyQr: { width: 46, height: 46 },
-  verifyTxt: { fontSize: 5.8, fontFamily: "Helvetica-Bold", color: R.FAINT, letterSpacing: 0.6, marginTop: 2 },
+  verifyTxt: { fontSize: 5.8, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.6, marginTop: 2 },
 });
 
 // A thin full-width accent bar pinned to the very top of every page.
@@ -218,7 +222,7 @@ export function KVTable({ rows, keyWidth = "34%" }) {
       {rows.map((r, i) => (
         <View key={i} style={[s.kvRow, i === rows.length - 1 ? { borderBottomWidth: 0 } : null]}>
           <Text style={[s.kvK, { width: keyWidth }, r.gold ? { color: R.GOLD_DK } : null]}>{r.k}</Text>
-          <Text style={[s.kvV, r.strong ? { fontFamily: "Helvetica-Bold" } : null, r.fail ? { color: R.FAIL, fontFamily: "Helvetica-Bold" } : null]}>{r.v}</Text>
+          <Text style={[s.kvV, r.strong ? { fontFamily: "QSansBold" } : null, r.fail ? { color: R.FAIL, fontFamily: "QSansBold" } : null]}>{r.v}</Text>
         </View>
       ))}
     </View>

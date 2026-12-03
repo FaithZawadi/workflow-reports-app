@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import "./fonts";
 import { PdfHeader, PdfFooter, TitlePill } from "./shared";
 import {
   SURVEY_SERVICE_LABEL,
@@ -18,9 +19,9 @@ const FAIL = "#B03A2E";
 const YN = { YES: "Yes", NO: "No", NOT_SURE: "Not sure" };
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: COAL },
   brandGold: { color: GOLD },
   accred: { fontSize: 6.5, color: MUTE, marginTop: 2, fontFamily: "Courier" },
   contact: { fontSize: 6.5, color: MUTE, marginTop: 1 },
@@ -28,24 +29,24 @@ const s = StyleSheet.create({
   sys: { fontSize: 6.5, color: MUTE, fontFamily: "Courier-Bold" },
   mono: { fontSize: 8, fontFamily: "Courier", marginTop: 1 },
   rule: { borderBottomWidth: 2, borderBottomColor: COAL, marginTop: 5, marginBottom: 6 },
-  title: { fontSize: 13, fontFamily: "Helvetica-Bold", textTransform: "uppercase", marginBottom: 2 },
+  title: { fontSize: 13, fontFamily: "QSansBold", textTransform: "uppercase", marginBottom: 2 },
   lab: { fontSize: 8, color: MUTE, marginBottom: 4 },
   sectionBar: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#8A6A00", paddingBottom: 3, marginTop: 10, marginBottom: 6 },
   swatch: { width: 6, height: 6, backgroundColor: GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
   row: { flexDirection: "row" },
-  key: { backgroundColor: "#F5EEDD", fontFamily: "Helvetica-Bold", padding: 3, width: "28%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
+  key: { backgroundColor: "#F5EEDD", fontFamily: "QSansBold", padding: 3, width: "28%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
   val: { padding: 3, width: "72%", borderWidth: 0.5, borderColor: "#E4DCCB", fontSize: 8 },
-  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 3, fontFamily: "Helvetica-Bold", borderRightWidth: 0.5, borderColor: "#2c2720" },
+  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 3, fontFamily: "QSansBold", borderRightWidth: 0.5, borderColor: "#2c2720" },
   td: { fontSize: 8, padding: 3, borderWidth: 0.5, borderColor: "#D9D2C4" },
   para: { fontSize: 8.5, lineHeight: 1.3, marginBottom: 4 },
-  paraLabel: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: MUTE, textTransform: "uppercase", marginTop: 4 },
+  paraLabel: { fontSize: 7.5, fontFamily: "QSansBold", color: MUTE, textTransform: "uppercase", marginTop: 4 },
   footer: { position: "absolute", bottom: 16, left: 32, right: 32, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 4, alignItems: "center" },
   footText: { fontSize: 6.5, color: MUTE, fontFamily: "Courier", textAlign: "center" },
   qrBlock: { flexDirection: "row", alignItems: "center", marginTop: 14, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: "#E4DCCB" },
   qrImg: { width: 68, height: 68, marginRight: 10 },
   qrText: { flex: 1 },
-  qrTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
+  qrTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
   qrSub: { fontSize: 7.5, color: MUTE, marginTop: 2, lineHeight: 1.3, maxWidth: 260 },
 });
 
@@ -106,7 +107,7 @@ export function SurveyDocument({ feedback, logoSrc, qrSrc }) {
           <View style={s.row} key={k} wrap={false}>
             <Text style={[s.td, { width: "10%" }]}>{k}</Text>
             <Text style={[s.td, { width: "70%" }]}>{label}</Text>
-            <Text style={[s.td, { width: "20%", textAlign: "center", fontFamily: "Helvetica-Bold", color: criteria[k] >= 4 ? PASS : criteria[k] <= 2 ? FAIL : INK }]}>
+            <Text style={[s.td, { width: "20%", textAlign: "center", fontFamily: "QSansBold", color: criteria[k] >= 4 ? PASS : criteria[k] <= 2 ? FAIL : INK }]}>
               {criteria[k] ? `${criteria[k]} / 5` : "-"}
             </Text>
           </View>
@@ -132,7 +133,7 @@ export function SurveyDocument({ feedback, logoSrc, qrSrc }) {
 
         {/* §6 */}
         <View style={s.sectionBar}><View style={s.swatch} /><Text style={s.sectionTitle}>6. Overall assessment</Text></View>
-        <View style={s.row}><Text style={s.key}>Overall satisfaction</Text><Text style={[s.val, { fontFamily: "Helvetica-Bold" }]}>{scaleWord(f.overall || f.rating)}</Text></View>
+        <View style={s.row}><Text style={s.key}>Overall satisfaction</Text><Text style={[s.val, { fontFamily: "QSansBold" }]}>{scaleWord(f.overall || f.rating)}</Text></View>
         <View style={s.row}><Text style={s.key}>Would use us again</Text><Text style={s.val}>{YN[f.useAgain] || "-"}</Text></View>
         <View style={s.row}><Text style={s.key}>Would recommend us</Text><Text style={s.val}>{YN[f.recommend] || "-"}</Text></View>
         {f.comments ? (<><Text style={s.paraLabel}>Other comments</Text><Text style={s.para}>{f.comments}</Text></>) : null}

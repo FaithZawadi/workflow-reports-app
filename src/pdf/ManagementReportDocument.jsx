@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY } from "@/lib/company";
 import { PdfHeader, PdfFooter, TitlePill } from "./shared";
 import { ReportDetailBlocks } from "./ReportDetailBlocks";
@@ -22,80 +23,80 @@ const STATUS_LABEL = {
 const STATUS_COLOR = { PENDING_SUPERVISOR: WAIT, PENDING_MANAGER: WAIT, APPROVED: PASS, REJECTED: FAIL };
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 82, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: COAL },
   brandGold: { color: GOLD },
   accred: { fontSize: 6.5, color: MUTE, marginTop: 2, fontFamily: "Courier" },
   contact: { fontSize: 6.5, color: MUTE, marginTop: 1 },
   metaRight: { alignItems: "flex-end" },
   mono: { fontSize: 8, fontFamily: "Courier", marginTop: 1 },
   rule: { borderBottomWidth: 2, borderBottomColor: COAL, marginTop: 5, marginBottom: 8 },
-  title: { fontSize: 16, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
+  title: { fontSize: 16, fontFamily: "QSansBold", textTransform: "uppercase" },
   sub: { fontSize: 8.5, color: MUTE, marginTop: 2 },
   sectionBar: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#8A6A00", paddingBottom: 3, marginTop: 12, marginBottom: 6 },
   swatch: { width: 6, height: 6, backgroundColor: GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
   sectionNote: { fontSize: 7, color: MUTE, marginLeft: 6 },
   kpiRow: { flexDirection: "row", flexWrap: "wrap", marginTop: 10, alignItems: "stretch" },
   kpi: { width: "16.66%", padding: 4 },
   kpiBox: { borderWidth: 1, borderColor: "#E4DCCB", borderRadius: 3, padding: 8, alignItems: "center", justifyContent: "center", minHeight: 62 },
-  kpiNum: { fontSize: 18, fontFamily: "Helvetica-Bold" },
+  kpiNum: { fontSize: 18, fontFamily: "QSansBold" },
   kpiLabel: { fontSize: 6.5, color: MUTE, textTransform: "uppercase", marginTop: 2, textAlign: "center", letterSpacing: 0.3 },
-  kpiDelta: { fontSize: 6.5, fontFamily: "Helvetica-Bold", marginTop: 2, textAlign: "center" },
+  kpiDelta: { fontSize: 6.5, fontFamily: "QSansBold", marginTop: 2, textAlign: "center" },
   kpiSub: { fontSize: 6, color: MUTE, marginTop: 1, textAlign: "center" },
   insRow: { flexDirection: "row", marginTop: 8 },
   insCell: { flex: 1, borderLeftWidth: 3, paddingLeft: 7, paddingRight: 7, paddingVertical: 3, marginRight: 7 },
-  insTitle: { fontSize: 6.5, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.3, color: MUTE },
+  insTitle: { fontSize: 6.5, fontFamily: "QSansBold", textTransform: "uppercase", letterSpacing: 0.3, color: MUTE },
   insBody: { fontSize: 8, marginTop: 2, lineHeight: 1.3 },
   healthRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
-  healthNum: { fontSize: 26, fontFamily: "Helvetica-Bold", width: 70 },
+  healthNum: { fontSize: 26, fontFamily: "QSansBold", width: 70 },
   healthBarTrack: { flex: 1, height: 12, backgroundColor: "#F0EADD", borderRadius: 3, overflow: "hidden", marginHorizontal: 8 },
   healthBarFill: { height: 12, borderRadius: 3 },
   healthNote: { fontSize: 7.5, color: MUTE, width: 150 },
   rateRow: { flexDirection: "row", marginTop: 6 },
   rateCell: { flex: 1, paddingVertical: 6, paddingHorizontal: 8, borderLeftWidth: 3, marginRight: 6, backgroundColor: "#FAF7F0" },
-  rateNum: { fontSize: 13, fontFamily: "Helvetica-Bold" },
+  rateNum: { fontSize: 13, fontFamily: "QSansBold" },
   rateLabel: { fontSize: 6.5, color: MUTE, textTransform: "uppercase", marginTop: 1, letterSpacing: 0.3 },
   opsMoneyRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 4, paddingHorizontal: 2 },
   opsMoney: { fontSize: 8, color: MUTE },
   opsLine: { flexDirection: "row", marginTop: 5, alignItems: "baseline" },
-  opsLineLabel: { fontSize: 7.5, fontFamily: "Helvetica-Bold", textTransform: "uppercase", color: MUTE, width: 110, letterSpacing: 0.3 },
+  opsLineLabel: { fontSize: 7.5, fontFamily: "QSansBold", textTransform: "uppercase", color: MUTE, width: 110, letterSpacing: 0.3 },
   opsLineVal: { fontSize: 8.5, flex: 1 },
   opsDueRow: { flexDirection: "row", marginTop: 3, alignItems: "center" },
   opsDueLabel: { fontSize: 8, flex: 1 },
   opsDueWb: { fontSize: 7, fontFamily: "Courier", color: MUTE, width: 70 },
-  opsDueDate: { fontSize: 7.5, fontFamily: "Helvetica-Bold", width: 60, textAlign: "right" },
+  opsDueDate: { fontSize: 7.5, fontFamily: "QSansBold", width: 60, textAlign: "right" },
   row: { flexDirection: "row" },
-  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 4, fontFamily: "Helvetica-Bold", borderRightWidth: 0.5, borderColor: "#2c2720" },
+  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 4, fontFamily: "QSansBold", borderRightWidth: 0.5, borderColor: "#2c2720" },
   td: { fontSize: 8, padding: 4, borderWidth: 0.5, borderColor: "#E4DCCB" },
   barRow: { flexDirection: "row", alignItems: "center", marginBottom: 3, paddingVertical: 1 },
   barLabel: { width: "40%", fontSize: 8, paddingRight: 6 },
   barTrack: { flex: 1, height: 10, backgroundColor: "#F0EADD", borderRadius: 2, overflow: "hidden" },
   barFill: { height: 10, borderRadius: 2 },
-  barVal: { width: 42, fontSize: 8, fontFamily: "Helvetica-Bold", textAlign: "right", paddingLeft: 4 },
+  barVal: { width: 42, fontSize: 8, fontFamily: "QSansBold", textAlign: "right", paddingLeft: 4 },
   trendWrap: { flexDirection: "row", alignItems: "flex-end", height: 60, marginTop: 4, borderBottomWidth: 0.5, borderColor: "#E4DCCB", paddingTop: 2 },
   trendBar: { flex: 1, marginHorizontal: 0.6, backgroundColor: GOLD, minHeight: 1 },
   trendAxis: { flexDirection: "row", justifyContent: "space-between", marginTop: 2 },
   trendTick: { fontSize: 6, color: MUTE },
   empty: { fontSize: 8.5, color: MUTE, fontStyle: "italic", marginTop: 4 },
-  meritCap: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 3 },
+  meritCap: { fontSize: 7.5, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 3 },
   meritFoot: { fontSize: 7.5, color: MUTE, marginTop: 5, fontStyle: "italic" },
   footer: { position: "absolute", bottom: 16, left: 32, right: 32, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 4, alignItems: "center" },
   footText: { fontSize: 6.5, color: MUTE, fontFamily: "Courier", textAlign: "center" },
   apxCard: { borderWidth: 0.5, borderColor: "#D9D2C4", borderRadius: 3, padding: 6, marginBottom: 7 },
   apxHead: { borderBottomWidth: 0.5, borderColor: "#E6E0D2", paddingBottom: 3, marginBottom: 2 },
-  apxSerial: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK },
+  apxSerial: { fontSize: 8.5, fontFamily: "QSansBold", color: INK },
   apxMeta: { fontSize: 7, color: MUTE, marginTop: 1 },
   // Billing sign-off block (printed): Qalibrated signs first, then the client.
   soStatement: { fontSize: 8.5, color: INK, lineHeight: 1.4, marginBottom: 12 },
   soRow: { flexDirection: "row" },
   soCol: { flex: 1, borderWidth: 0.6, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   soGap: { width: 16 },
-  soTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, backgroundColor: "#F5EEDD", paddingVertical: 4, paddingHorizontal: 8, borderBottomWidth: 0.6, borderBottomColor: "#C9C1B0" },
+  soTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, backgroundColor: "#F5EEDD", paddingVertical: 4, paddingHorizontal: 8, borderBottomWidth: 0.6, borderBottomColor: "#C9C1B0" },
   soBody: { padding: 10 },
   soField: { marginTop: 14 },
-  soFieldK: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: MUTE, textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 12 },
+  soFieldK: { fontSize: 7.5, fontFamily: "QSansBold", color: MUTE, textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 12 },
   soLine: { borderBottomWidth: 0.8, borderBottomColor: "#8a8171" },
   soStampBox: { marginTop: 16, height: 86, borderWidth: 0.8, borderColor: "#B7AD98", borderStyle: "dashed", borderRadius: 3, alignItems: "center", justifyContent: "center" },
   soStampLabel: { fontSize: 7.5, color: MUTE, textTransform: "uppercase", letterSpacing: 0.5 },
@@ -193,7 +194,7 @@ function OperationsBlock({ ops }) {
       {tasks ? (
         <View style={s.opsLine}>
           <Text style={s.opsLineLabel}>Task workload</Text>
-          <Text style={s.opsLineVal}>{tasks.open} open · {tasks.inProgress} in progress · {tasks.blocked} blocked · {tasks.done} done · <Text style={{ color: tasks.overdue ? FAIL : MUTE, fontFamily: "Helvetica-Bold" }}>{tasks.overdue} overdue</Text></Text>
+          <Text style={s.opsLineVal}>{tasks.open} open · {tasks.inProgress} in progress · {tasks.blocked} blocked · {tasks.done} done · <Text style={{ color: tasks.overdue ? FAIL : MUTE, fontFamily: "QSansBold" }}>{tasks.overdue} overdue</Text></Text>
         </View>
       ) : null}
 
@@ -286,12 +287,12 @@ function RegisterBlock({ rows }) {
         return (
           <View style={s.row} key={i} wrap={false}>
             <Text style={[s.td, { width: "11%", fontSize: 7 }]}>{fmtDate(r.createdAt)}</Text>
-            <Text style={[s.td, { width: "16%", fontFamily: "Courier", fontSize: 6.2 }]}>{r.serial}{"\n"}<Text style={{ color: st.color, fontFamily: "Helvetica-Bold", fontSize: 6 }}>{st.label.toUpperCase()}</Text></Text>
+            <Text style={[s.td, { width: "16%", fontFamily: "Courier", fontSize: 6.2 }]}>{r.serial}{"\n"}<Text style={{ color: st.color, fontFamily: "QSansBold", fontSize: 6 }}>{st.label.toUpperCase()}</Text></Text>
             <Text style={[s.td, { width: "20%" }]}>{r.templateName}</Text>
             <Text style={[s.td, { width: "13%", fontFamily: "Courier", fontSize: 7 }]}>{r.weighbridgeId || "—"}</Text>
             <Text style={[s.td, { width: "17%" }]}>{r.clientName || "—"}{r.site ? <Text style={{ color: MUTE, fontSize: 6.5 }}>{"\n"}{r.site}</Text> : null}</Text>
             <Text style={[s.td, { width: "13%" }]}>{r.authorName}</Text>
-            <Text style={[s.td, { width: "5%", textAlign: "center", color: r.findings ? FAIL : MUTE, fontFamily: r.findings ? "Helvetica-Bold" : "Helvetica" }]}>{r.findings || "—"}</Text>
+            <Text style={[s.td, { width: "5%", textAlign: "center", color: r.findings ? FAIL : MUTE, fontFamily: r.findings ? "QSansBold" : "QSans" }]}>{r.findings || "—"}</Text>
             <Text style={[s.td, { width: "5%", textAlign: "center" }]}>{r.photos || "—"}</Text>
           </View>
         );
@@ -345,9 +346,9 @@ function MeritBlock({ merit, currency }) {
           </View>
           {q.length ? q.map((r, i) => (
             <View style={s.row} key={i} wrap={false}>
-              <Text style={[s.td, { width: "10%", textAlign: "center", fontFamily: "Helvetica-Bold", color: COAL }]}>{i + 1}</Text>
+              <Text style={[s.td, { width: "10%", textAlign: "center", fontFamily: "QSansBold", color: COAL }]}>{i + 1}</Text>
               <Text style={[s.td, { width: "52%" }]}>{r.name}{tag(r.org)}</Text>
-              <Text style={[s.td, { width: "19%", textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{r.quotes}</Text>
+              <Text style={[s.td, { width: "19%", textAlign: "right", fontFamily: "QSansBold" }]}>{r.quotes}</Text>
               <Text style={[s.td, { width: "19%", textAlign: "right" }]}>{r.won || "—"}</Text>
             </View>
           )) : <Text style={s.empty}>No quotations in this period.</Text>}
@@ -361,9 +362,9 @@ function MeritBlock({ merit, currency }) {
           </View>
           {c.length ? c.map((r, i) => (
             <View style={s.row} key={i} wrap={false}>
-              <Text style={[s.td, { width: "12%", textAlign: "center", fontFamily: "Helvetica-Bold", color: COAL }]}>{i + 1}</Text>
+              <Text style={[s.td, { width: "12%", textAlign: "center", fontFamily: "QSansBold", color: COAL }]}>{i + 1}</Text>
               <Text style={[s.td, { width: "66%" }]}>{r.name}{tag(r.org)}</Text>
-              <Text style={[s.td, { width: "22%", textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{r.clients}</Text>
+              <Text style={[s.td, { width: "22%", textAlign: "right", fontFamily: "QSansBold" }]}>{r.clients}</Text>
             </View>
           )) : <Text style={s.empty}>No new clients in this period.</Text>}
         </View>
@@ -527,7 +528,7 @@ export function ManagementReportDocument({ data, logoSrc, generatedByName, gener
               <View style={s.row} key={i} wrap={false}>
                 <Text style={[s.td, { width: "17%", fontFamily: "Courier", fontSize: 6.2 }]}>{f.serial}</Text>
                 <Text style={[s.td, { width: "25%" }]}>{f.item}</Text>
-                <Text style={[s.td, { width: "9%", color: FAIL, fontFamily: "Helvetica-Bold" }]}>{f.result}</Text>
+                <Text style={[s.td, { width: "9%", color: FAIL, fontFamily: "QSansBold" }]}>{f.result}</Text>
                 <Text style={[s.td, { width: "26%" }]}>{f.remark || "—"}</Text>
                 <Text style={[s.td, { width: "23%", fontSize: 7 }]}>{f.clientName || "—"}{f.site ? ` · ${f.site}` : ""}{"\n"}{f.weighbridgeId || "—"} · {fmtDate(f.createdAt)}</Text>
               </View>

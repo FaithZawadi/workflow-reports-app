@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image, Svg, Path } from "@react-pdf/renderer";
+import "./fonts";
 import { templateByCode } from "@/lib/templates";
 import { chainFor } from "@/lib/approvalChain";
 import { geofenceSummary } from "@/lib/geofence";
@@ -30,34 +31,34 @@ const STATUS = {
 // tighter section spacing/table padding, and compact 3-up photos. Larger
 // calibration sheets still flow onto extra pages naturally.
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 84, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 84, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 15, fontFamily: "Helvetica-Bold", color: COAL, letterSpacing: 0.3 },
+  brand: { fontSize: 15, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.3 },
   brandGold: { color: GOLD_DK },
   headText: { flex: 1 },
-  accred: { fontSize: 6.8, color: MUTE, marginTop: 3, fontFamily: "Helvetica-Bold", letterSpacing: 0.3 },
-  contact: { fontSize: 7.2, color: INK, marginTop: 2, fontFamily: "Helvetica" },
+  accred: { fontSize: 6.8, color: MUTE, marginTop: 3, fontFamily: "QSansBold", letterSpacing: 0.3 },
+  contact: { fontSize: 7.2, color: INK, marginTop: 2, fontFamily: "QSans" },
   // Right meta block: neat right-aligned label / value rows.
   metaRight: { alignItems: "flex-end", minWidth: 176 },
-  sys: { fontSize: 6.4, color: MUTE, fontFamily: "Helvetica-Bold", letterSpacing: 0.5, marginBottom: 3, textTransform: "uppercase" },
+  sys: { fontSize: 6.4, color: MUTE, fontFamily: "QSansBold", letterSpacing: 0.5, marginBottom: 3, textTransform: "uppercase" },
   metaLine: { flexDirection: "row", alignItems: "flex-end", justifyContent: "flex-end", marginTop: 2 },
-  metaK: { fontSize: 6.8, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 0.4, marginRight: 5 },
+  metaK: { fontSize: 6.8, fontFamily: "QSansBold", color: MUTE, letterSpacing: 0.4, marginRight: 5 },
   metaVMono: { fontSize: 8.5, fontFamily: "Courier-Bold", color: COAL },
-  metaV: { fontSize: 8, fontFamily: "Helvetica-Bold", color: COAL },
+  metaV: { fontSize: 8, fontFamily: "QSansBold", color: COAL },
   rule: { borderBottomWidth: 2, borderBottomColor: COAL, marginTop: 6, marginBottom: 6 },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 5 },
-  title: { fontSize: 13, fontFamily: "Helvetica-Bold", textTransform: "uppercase", flex: 1, marginRight: 10 },
-  statusBadge: { fontSize: 8, fontFamily: "Helvetica-Bold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
+  title: { fontSize: 13, fontFamily: "QSansBold", textTransform: "uppercase", flex: 1, marginRight: 10 },
+  statusBadge: { fontSize: 8, fontFamily: "QSansBold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
   table: { marginBottom: 6, borderTopWidth: 0.5, borderTopColor: "#E4DCCB" },
   row: { flexDirection: "row" },
-  key: { backgroundColor: "#F7F4EC", fontFamily: "Helvetica-Bold", paddingVertical: 4, paddingHorizontal: 7, width: "17%", borderBottomWidth: 0.5, borderBottomColor: "#E4DCCB", fontSize: 7, color: MUTE, letterSpacing: 0.3, textTransform: "uppercase" },
+  key: { backgroundColor: "#F7F4EC", fontFamily: "QSansBold", paddingVertical: 4, paddingHorizontal: 7, width: "17%", borderBottomWidth: 0.5, borderBottomColor: "#E4DCCB", fontSize: 7, color: MUTE, letterSpacing: 0.3, textTransform: "uppercase" },
   val: { paddingVertical: 4, paddingHorizontal: 8, width: "33%", borderBottomWidth: 0.5, borderBottomColor: "#E4DCCB", fontSize: 8.4, color: INK },
   fillCell: { width: "50%", borderBottomWidth: 0.5, borderBottomColor: "#E4DCCB" },
   // Gold-square section head with a gold underline (shared design language).
   sectionBar: { flexDirection: "row", alignItems: "center", marginTop: 10, marginBottom: 6, borderBottomWidth: 1, borderBottomColor: GOLD_DK, paddingBottom: 3 },
   swatch: { width: 6, height: 6, backgroundColor: GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", textTransform: "uppercase", color: MUTE, letterSpacing: 1 },
-  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 2.5, fontFamily: "Helvetica-Bold" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", textTransform: "uppercase", color: MUTE, letterSpacing: 1 },
+  th: { backgroundColor: COAL, color: "#fff", fontSize: 7.5, padding: 2.5, fontFamily: "QSansBold" },
   td: { fontSize: 8, padding: 2.5, borderBottomWidth: 0.5, borderBottomColor: "#DDD" },
   tdCell: { fontSize: 8, padding: 2.5, borderWidth: 0.5, borderColor: "#DDD" },
   box: { width: 10, height: 10, borderWidth: 1, borderColor: "#111", textAlign: "center", fontSize: 8 },
@@ -73,49 +74,49 @@ const s = StyleSheet.create({
   photoCap: { fontSize: 7.5, marginTop: 2, color: INK, lineHeight: 1.25 },
   photoMeta: { fontSize: 6.2, color: MUTE, marginTop: 1, fontFamily: "Courier" },
   narrative: { marginTop: 4 },
-  narrativeLabel: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: MUTE, textTransform: "uppercase" },
+  narrativeLabel: { fontSize: 7.5, fontFamily: "QSansBold", color: MUTE, textTransform: "uppercase" },
   narrativeText: { fontSize: 8.5, marginTop: 1.5, lineHeight: 1.25 },
   // Appealing narrative card: subtle paper fill + gold left accent.
   // Structured topic → response table for the job narrative.
   narrTable: { marginTop: 3, borderWidth: 0.5, borderColor: "#E4DCCB" },
   narrRow: { flexDirection: "row", alignItems: "stretch" },
   narrRowDiv: { borderTopWidth: 0.5, borderTopColor: "#E4DCCB" },
-  narrKey: { width: "23%", backgroundColor: "#F5EEDD", padding: 4, fontSize: 8, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", letterSpacing: 0.3, borderRightWidth: 0.5, borderRightColor: "#E4DCCB" },
+  narrKey: { width: "23%", backgroundColor: "#F5EEDD", padding: 4, fontSize: 8, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", letterSpacing: 0.3, borderRightWidth: 0.5, borderRightColor: "#E4DCCB" },
   narrVal: { width: "77%", padding: 4 },
   narrText: { fontSize: 8.5, lineHeight: 1.35, color: INK },
   bulletRow: { flexDirection: "row", marginTop: 1 },
-  bulletDot: { fontSize: 8.5, color: GOLD, width: 9, fontFamily: "Helvetica-Bold" },
+  bulletDot: { fontSize: 8.5, color: GOLD, width: 9, fontFamily: "QSansBold" },
   bulletText: { fontSize: 8.5, flex: 1, lineHeight: 1.3, color: INK },
   // ISO document-control block (e.g. Site Instruction), rendered when a template
   // declares `docControl`.
   docCtrl: { marginTop: 10, borderWidth: 0.6, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   docCtrlHead: { backgroundColor: "#22201C", paddingVertical: 3, paddingHorizontal: 6 },
-  docCtrlHeadText: { fontSize: 6.8, color: GOLD, fontFamily: "Helvetica-Bold", letterSpacing: 0.5, textTransform: "uppercase" },
+  docCtrlHeadText: { fontSize: 6.8, color: GOLD, fontFamily: "QSansBold", letterSpacing: 0.5, textTransform: "uppercase" },
   docCtrlBody: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 6, paddingTop: 6 },
   docCtrlItem: { width: "50%", flexDirection: "row", marginBottom: 3, paddingRight: 6 },
-  docCtrlK: { fontSize: 6.8, fontFamily: "Helvetica-Bold", color: MUTE, width: 56, textTransform: "uppercase", letterSpacing: 0.3 },
+  docCtrlK: { fontSize: 6.8, fontFamily: "QSansBold", color: MUTE, width: 56, textTransform: "uppercase", letterSpacing: 0.3 },
   docCtrlV: { fontSize: 7.2, color: INK, flex: 1 },
-  docCtrlNotice: { fontSize: 6.8, color: FAIL, fontFamily: "Helvetica-Bold", paddingHorizontal: 6, paddingBottom: 6, letterSpacing: 0.3 },
+  docCtrlNotice: { fontSize: 6.8, color: FAIL, fontFamily: "QSansBold", paddingHorizontal: 6, paddingBottom: 6, letterSpacing: 0.3 },
   // Printed wet-signature sign-off blocks (e.g. Site Instruction Section C).
   signWrap: { marginTop: 12 },
   signStatement: { fontSize: 8, color: INK, lineHeight: 1.35, marginBottom: 8 },
   signRow: { flexDirection: "row" },
   signCol: { flex: 1 },
   signColGap: { width: 14 },
-  signTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, backgroundColor: "#F5EEDD", paddingVertical: 3, paddingHorizontal: 6, borderWidth: 0.5, borderColor: "#E4DCCB" },
+  signTitle: { fontSize: 8, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", letterSpacing: 0.4, backgroundColor: "#F5EEDD", paddingVertical: 3, paddingHorizontal: 6, borderWidth: 0.5, borderColor: "#E4DCCB" },
   signBody: { borderWidth: 0.5, borderTopWidth: 0, borderColor: "#E4DCCB", paddingTop: 4, paddingHorizontal: 6, paddingBottom: 6 },
   signField: { flexDirection: "row", alignItems: "flex-end", marginTop: 8 },
-  signFieldK: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: MUTE, width: 58, textTransform: "uppercase", letterSpacing: 0.3 },
+  signFieldK: { fontSize: 7.5, fontFamily: "QSansBold", color: MUTE, width: 58, textTransform: "uppercase", letterSpacing: 0.3 },
   signFieldLine: { flex: 1, borderBottomWidth: 0.7, borderBottomColor: "#8a8171", height: 11 },
   sysNote: { marginTop: 10, padding: 6, borderWidth: 1, borderColor: GOLD, backgroundColor: "#FCF7EA" },
-  sysNoteText: { fontSize: 8, color: INK, fontFamily: "Helvetica-Bold" },
+  sysNoteText: { fontSize: 8, color: INK, fontFamily: "QSansBold" },
   sysNoteSub: { fontSize: 7.5, color: MUTE, marginTop: 2 },
   footNote: { marginTop: 8, padding: 6, borderWidth: 1, borderColor: GOLD, backgroundColor: "#FCF7EA", flexDirection: "row", alignItems: "center" },
   cliWrap: { marginTop: 10 },
   cliRow: { flexDirection: "row", alignItems: "center", borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, padding: 8, backgroundColor: "#FBF8F1" },
   cliSig: { height: 50, width: "52%", objectFit: "contain" },
   cliMeta: { flex: 1, paddingLeft: 10, marginLeft: 8, borderLeftWidth: 0.5, borderLeftColor: "#E4DCCB" },
-  cliName: { fontSize: 9, fontFamily: "Helvetica-Bold", color: COAL },
+  cliName: { fontSize: 9, fontFamily: "QSansBold", color: COAL },
   cliDate: { fontSize: 7.5, color: MUTE, marginTop: 2 },
   footQr: { width: 52, height: 52, marginLeft: 6 },
   // QR pinned bottom-right on page 1 only — a long report's overflow flows onto
@@ -127,7 +128,7 @@ const s = StyleSheet.create({
   qrBlock: { flexDirection: "row", alignItems: "center", marginTop: 14, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: "#E4DCCB" },
   qrImg: { width: 68, height: 68, marginRight: 10 },
   qrText: { flex: 1 },
-  qrTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
+  qrTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
   qrSub: { fontSize: 7.5, color: MUTE, marginTop: 2, lineHeight: 1.3, maxWidth: 260 },
 });
 
@@ -168,7 +169,7 @@ function Cell({ children, style }) {
   return <Text style={[s.td, style]}>{children}</Text>;
 }
 
-// Standard PDF Helvetica has no check-mark glyph, so draw the tick as vector
+// Standard PDF QSans has no check-mark glyph, so draw the tick as vector
 // strokes. Used to mark an "OK" inspection result in place of a plain "X".
 function Tick() {
   return (
@@ -230,7 +231,7 @@ export function ReportDocument({ report, logoSrc, qrSrc }) {
     .filter(({ sec }) => sec.type === "checklist");
   const rowSections = (tpl?.sections || []).filter((sec) => sec.type === "rows");
   const hasLoadcells = (tpl?.sections || []).some((sec) => sec.type === "loadcells");
-  // The built-in Helvetica PDF font has no Greek omega glyph, so spell out "Ohm".
+  // The built-in QSans PDF font has no Greek omega glyph, so spell out "Ohm".
   const lcUnitLabel = grids.lcUnit === "ohm" ? "Impedance (Ohm)" : "Output (mV)";
   const lcRows = [
     { key: "lc", label: lcUnitLabel },
@@ -401,7 +402,7 @@ export function ReportDocument({ report, logoSrc, qrSrc }) {
         {/* weekly verdict */}
         {data.weekly && (
           <View style={{ marginTop: 8, padding: 6, borderWidth: 1, borderColor: "#111" }}>
-            <Text style={{ fontSize: 8.5, fontFamily: "Helvetica-Bold" }}>
+            <Text style={{ fontSize: 8.5, fontFamily: "QSansBold" }}>
               WEEKLY END-MIDDLE-END TEST:{" "}
               {data.weekly.pass === null
                 ? "not completed"
@@ -431,7 +432,7 @@ export function ReportDocument({ report, logoSrc, qrSrc }) {
             </View>
             {lcRows.map((row) => (
               <View style={s.row} key={row.key}>
-                <Text style={[s.tdCell, { width: "20%", fontFamily: "Helvetica-Bold", backgroundColor: "#F5EEDD" }]}>
+                <Text style={[s.tdCell, { width: "20%", fontFamily: "QSansBold", backgroundColor: "#F5EEDD" }]}>
                   {row.label}
                 </Text>
                 {Array.from({ length: 8 }).map((_, i) => (
@@ -490,7 +491,7 @@ export function ReportDocument({ report, logoSrc, qrSrc }) {
                   {/* eslint-disable-next-line jsx-a11y/alt-text */}
                   <Image style={s.photoImg} src={p.dataUrl} />
                   <Text style={s.photoCap}>
-                    <Text style={{ fontFamily: "Helvetica-Bold" }}>Photo {i + 1}: </Text>
+                    <Text style={{ fontFamily: "QSansBold" }}>Photo {i + 1}: </Text>
                     {p.caption || "(no description)"}
                   </Text>
                   {(p.takenAt || p.gpsLat != null) ? (

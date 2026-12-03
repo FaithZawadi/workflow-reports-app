@@ -439,7 +439,7 @@ const LPO_STATE = {
   CANCELLED: "cancelled",
 };
 
-// The three-stage authorisation trail: Technical Manager -> Chief Finance
+// The three-stage authorisation trail: Procurement Manager -> Chief Finance
 // Officer -> Managing Director. Each stage reads "done" once signed, "now" when
 // it is the order's current pending stage, else "wait".
 function lpoAuth(lpo) {
@@ -450,7 +450,7 @@ function lpoAuth(lpo) {
   };
   const rows = [
     { role: "Raised by", by: lpo.raisedByName || "Procurement", state: "Submitted", st: "done" },
-    { role: "Technical Manager", ...stage(lpo.tmApprovedAt, lpo.tmApprovedByName, "PENDING_TM") },
+    { role: "Procurement Manager", ...stage(lpo.tmApprovedAt, lpo.tmApprovedByName, "PENDING_TM") },
     { role: "Chief Finance Officer", ...stage(lpo.cfoApprovedAt, lpo.cfoApprovedByName, "PENDING_CFO") },
     { role: "Managing Director", ...stage(lpo.mdApprovedAt, lpo.mdApprovedByName, "PENDING_MD") },
   ];

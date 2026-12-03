@@ -9,20 +9,34 @@ import PdfPreview from "./PdfPreview";
 // requests, shown here as forms.
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
-  PENDING: { label: "Awaiting review", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_HOD: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_CFO: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
+  PENDING_MD: { label: "Awaiting MD", bg: "#fde3d3", color: "#9a3b12" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   DECLINED: { label: "Declined", bg: "#fdecec", color: "#C62828" },
   CONVERTED: { label: "Raised as LPO", bg: "#e7effb", color: "#2a5aa0" },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
 };
+// Three-stage approval: Head of Department -> CFO -> MD. Roles that act per stage.
+const PR_STAGE_ROLES = {
+  PENDING: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
+  PENDING_HOD: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
+  PENDING_CFO: ["CFO", "ADMIN"],
+  PENDING_MD: ["MANAGING_DIRECTOR", "ADMIN"],
+};
+const STAGE_NAME = { PENDING: "HOD", PENDING_HOD: "HOD", PENDING_CFO: "CFO", PENDING_MD: "MD" };
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
 const PAY_MODES = ["", "Cash", "Cheque", "Bank transfer", "M-Pesa", "Credit / on account"];
 const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
 
 export default function MrfForms({ profile }) {
-  const isAdmin = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).includes("ADMIN");
+  const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
+  const isAdmin = myRoles.includes("ADMIN");
   const myId = profile?.id;
+  const isPendingStage = (s) => !!PR_STAGE_ROLES[s];
+  const canApproveStage = (pr) => (PR_STAGE_ROLES[pr.status] || []).some((r) => myRoles.includes(r));
   const [requests, setRequests] = useState(null);
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
@@ -49,6 +63,20 @@ export default function MrfForms({ profile }) {
     if (!res.ok) return setErr(d.error || "Could not submit the draft.");
     load();
   };
+
+  // Approve the current stage, or decline with a reason.
+  const review = async (pr, action) => {
+    let comment;
+    if (action === "decline") {
+      comment = typeof window !== "undefined" ? window.prompt("Reason for declining this requisition:") : "";
+      if (comment == null || !comment.trim()) return;
+    }
+    setErr("");
+    const res = await fetch(`/api/purchase-requests/${pr.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, comment }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setErr(d.error || "Could not update the requisition.");
+    load();
+  };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [status]);
 
   return (
@@ -66,7 +94,9 @@ export default function MrfForms({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
-          <option value="PENDING">Awaiting review</option>
+          <option value="PENDING_HOD">Awaiting HOD</option>
+          <option value="PENDING_CFO">Awaiting CFO</option>
+          <option value="PENDING_MD">Awaiting MD</option>
           <option value="APPROVED">Approved</option>
           <option value="CONVERTED">Raised as LPO</option>
           <option value="DECLINED">Declined</option>
@@ -124,6 +154,12 @@ export default function MrfForms({ profile }) {
                             )}
                             {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) && (
                               <button className="btn btn-primary" onClick={() => submitDraft(pr)} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>➤ Submit</button>
+                            )}
+                            {isPendingStage(pr.status) && canApproveStage(pr) && (
+                              <>
+                                <button className="btn" onClick={() => review(pr, "approve")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: PASS }}>✓ Approve ({STAGE_NAME[pr.status]})</button>
+                                <button className="btn" onClick={() => review(pr, "decline")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: FAIL }}>✕ Decline</button>
+                              </>
                             )}
                           </div>
                         </td>

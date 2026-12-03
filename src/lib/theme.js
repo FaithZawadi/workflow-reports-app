@@ -31,6 +31,7 @@ export const ROLE_LABEL = {
   MANAGER: "Client/Manager",
   PROJECT_MANAGER: "Project Manager",
   TECHNICAL_MANAGER: "Technical Manager",
+  PROCUREMENT_MANAGER: "Procurement Manager",
   CFO: "Chief Finance Officer",
   MANAGING_DIRECTOR: "Managing Director",
   ADMIN: "Administrator",

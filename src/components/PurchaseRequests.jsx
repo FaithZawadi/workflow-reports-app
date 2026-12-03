@@ -5,13 +5,25 @@ import PdfPreview from "./PdfPreview";
 
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
-  PENDING: { label: "Awaiting review", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_HOD: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_CFO: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
+  PENDING_MD: { label: "Awaiting MD", bg: "#fde3d3", color: "#9a3b12" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   DECLINED: { label: "Declined", bg: "#fdecec", color: "#C62828" },
   CONVERTED: { label: "Raised as LPO", bg: "#e7effb", color: "#2a5aa0" },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
 };
-const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"];
+// Three-stage approval: Head of Department -> CFO -> MD. The role that may act on
+// each pending stage.
+const PR_STAGE_ROLES = {
+  PENDING: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
+  PENDING_HOD: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
+  PENDING_CFO: ["CFO", "ADMIN"],
+  PENDING_MD: ["MANAGING_DIRECTOR", "ADMIN"],
+};
+const STAGE_NAME = { PENDING: "HOD", PENDING_HOD: "HOD", PENDING_CFO: "CFO", PENDING_MD: "MD" };
+const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
@@ -29,6 +41,9 @@ export default function PurchaseRequests({ profile }) {
   const canRaiseLpo = LPO_CREATE_ROLES.some((r) => myRoles.includes(r));
   const isAdmin = myRoles.includes("ADMIN");
   const myId = profile?.id;
+  const isPendingStage = (s) => !!PR_STAGE_ROLES[s];
+  // May the current user approve this request's current stage?
+  const canApproveStage = (pr) => (PR_STAGE_ROLES[pr.status] || []).some((r) => myRoles.includes(r));
 
   const load = async () => {
     setErr("");
@@ -79,7 +94,9 @@ export default function PurchaseRequests({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
-          <option value="PENDING">Awaiting review</option>
+          <option value="PENDING_HOD">Awaiting HOD</option>
+          <option value="PENDING_CFO">Awaiting CFO</option>
+          <option value="PENDING_MD">Awaiting MD</option>
           <option value="APPROVED">Approved</option>
           <option value="CONVERTED">Raised as LPO</option>
           <option value="DECLINED">Declined</option>
@@ -126,16 +143,16 @@ export default function PurchaseRequests({ profile }) {
                         {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) ? (
                           <button className="btn btn-primary" onClick={() => doAction(pr, "submit")} style={{ fontSize: 12 }}>➤ Submit</button>
                         ) : null}
-                        {pr.status === "PENDING" && canReview ? (
+                        {isPendingStage(pr.status) && canApproveStage(pr) ? (
                           <>
-                            <button className="btn" onClick={() => doAction(pr, "approve")} style={{ fontSize: 12, color: PASS }}>Approve</button>{" "}
+                            <button className="btn" onClick={() => doAction(pr, "approve")} style={{ fontSize: 12, color: PASS }}>Approve ({STAGE_NAME[pr.status]})</button>{" "}
                             <button className="btn" onClick={() => decline(pr)} style={{ fontSize: 12, color: FAIL }}>Decline</button>
                           </>
                         ) : null}
                         {pr.status === "APPROVED" && canRaiseLpo ? (
                           <button className="btn btn-primary" onClick={() => raiseLpo(pr)} style={{ fontSize: 12 }}>Raise LPO</button>
                         ) : null}
-                        {pr.status === "PENDING" && !canReview ? (
+                        {isPendingStage(pr.status) && (pr.requestedById === myId) ? (
                           <button className="btn" onClick={() => doAction(pr, "cancel")} style={{ fontSize: 12, color: WAIT }}>Cancel</button>
                         ) : null}
                       </td>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY } from "@/lib/company";
 import { PdfHeader, PdfFooter } from "./shared";
 import { ReportDetailBlocks } from "./ReportDetailBlocks";
@@ -126,13 +127,13 @@ export function ClientStatementDocument({ data, logoSrc, clientName, periodLabel
             {services.map((sv, i) => (
               <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
                 <Text style={[s.td, { width: "8%", color: MUTE }]}>{i + 1}</Text>
-                <Text style={[s.td, { width: "62%", fontFamily: "Helvetica-Bold" }]}>{sv.name}</Text>
-                <Text style={[s.td, { width: "30%", textAlign: "right", fontFamily: "Helvetica-Bold" }]}>{sv.count}</Text>
+                <Text style={[s.td, { width: "62%", fontFamily: "QSansBold" }]}>{sv.name}</Text>
+                <Text style={[s.td, { width: "30%", textAlign: "right", fontFamily: "QSansBold" }]}>{sv.count}</Text>
               </View>
             ))}
             <View style={[s.row, { backgroundColor: COAL }]} wrap={false}>
-              <Text style={[s.td, { width: "70%", color: "#fff", fontFamily: "Helvetica-Bold" }]}>Total services delivered</Text>
-              <Text style={[s.td, { width: "30%", textAlign: "right", color: GOLD, fontFamily: "Helvetica-Bold" }]}>{totalServices}</Text>
+              <Text style={[s.td, { width: "70%", color: "#fff", fontFamily: "QSansBold" }]}>Total services delivered</Text>
+              <Text style={[s.td, { width: "30%", textAlign: "right", color: GOLD, fontFamily: "QSansBold" }]}>{totalServices}</Text>
             </View>
           </View>
         ) : (
@@ -175,8 +176,8 @@ export function ClientStatementDocument({ data, logoSrc, clientName, periodLabel
               </View>
               {bySite.map((r, i) => (
                 <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
-                  <Text style={[s.td, { width: "58%", fontFamily: "Helvetica-Bold" }]}>{r.site}</Text>
-                  <Text style={[s.td, { width: "21%", textAlign: "center", fontFamily: "Helvetica-Bold" }]}>{r.count}</Text>
+                  <Text style={[s.td, { width: "58%", fontFamily: "QSansBold" }]}>{r.site}</Text>
+                  <Text style={[s.td, { width: "21%", textAlign: "center", fontFamily: "QSansBold" }]}>{r.count}</Text>
                   <Text style={[s.td, { width: "21%", textAlign: "center", color: r.findings ? FAIL : MUTE }]}>{r.findings || "—"}</Text>
                 </View>
               ))}
@@ -199,7 +200,7 @@ export function ClientStatementDocument({ data, logoSrc, clientName, periodLabel
               <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
                 <Text style={[s.td, { width: "20%", fontFamily: "Courier", fontSize: 8 }]}>{w.id}</Text>
                 <Text style={[s.td, { width: "24%" }]}>{w.site || w.clientName}</Text>
-                <Text style={[s.td, { width: "12%", textAlign: "center", fontFamily: "Helvetica-Bold" }]}>{w.reports}</Text>
+                <Text style={[s.td, { width: "12%", textAlign: "center", fontFamily: "QSansBold" }]}>{w.reports}</Text>
                 <Text style={[s.td, { width: "12%", textAlign: "center", color: w.findings ? FAIL : MUTE }]}>{w.findings || "—"}</Text>
                 <Text style={[s.td, { width: "16%", fontSize: 8 }]}>{fmtDate(w.lastDate)}</Text>
                 <Text style={[s.td, { width: "16%", fontSize: 8 }]}>{w.services?.[0]?.name || "—"}</Text>
@@ -280,7 +281,7 @@ export function ClientStatementDocument({ data, logoSrc, clientName, periodLabel
               <Text style={[s.td, { width: "23%" }]}>{r.templateName}</Text>
               <Text style={[s.td, { width: "14%", fontFamily: "Courier", fontSize: 7 }]}>{r.weighbridgeId || "—"}</Text>
               <Text style={[s.td, { width: "18%" }]}>{r.authorName}</Text>
-              <Text style={[s.td, { width: "16%", color: st.color, fontFamily: "Helvetica-Bold", fontSize: 7.5 }]}>{st.label.toUpperCase()}</Text>
+              <Text style={[s.td, { width: "16%", color: st.color, fontFamily: "QSansBold", fontSize: 7.5 }]}>{st.label.toUpperCase()}</Text>
             </View>
           );
         })}
@@ -356,54 +357,54 @@ function Rate({ num, label, color, last }) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 84, paddingHorizontal: 34, fontSize: 9, fontFamily: "Helvetica", color: INK },
+  page: { paddingTop: 26, paddingBottom: 84, paddingHorizontal: 34, fontSize: 9, fontFamily: "QSans", color: INK },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL, letterSpacing: 0.5 },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.5 },
   accred: { fontSize: 6.5, color: MUTE, marginTop: 1 },
   mono: { fontSize: 7, color: MUTE, fontFamily: "Courier", textAlign: "right" },
   rule: { height: 2, backgroundColor: COAL, marginTop: 6, marginBottom: 0 },
 
   coverBand: { backgroundColor: COAL, borderRadius: 4, paddingVertical: 22, paddingHorizontal: 22, marginTop: 18 },
-  coverKicker: { fontSize: 10, color: "#cdbd98", textTransform: "uppercase", letterSpacing: 2, fontFamily: "Helvetica-Bold" },
-  coverClient: { fontSize: 26, color: "#fff", fontFamily: "Helvetica-Bold", marginTop: 8 },
-  coverPeriod: { fontSize: 12, color: GOLD, marginTop: 4, fontFamily: "Helvetica-Bold" },
+  coverKicker: { fontSize: 10, color: "#cdbd98", textTransform: "uppercase", letterSpacing: 2, fontFamily: "QSansBold" },
+  coverClient: { fontSize: 26, color: "#fff", fontFamily: "QSansBold", marginTop: 8 },
+  coverPeriod: { fontSize: 12, color: GOLD, marginTop: 4, fontFamily: "QSansBold" },
 
   metaGrid: { flexDirection: "row", marginTop: 12 },
   metaCell: { flex: 1, borderLeftWidth: 2, borderLeftColor: GOLD, paddingLeft: 8, marginRight: 10 },
   metaLab: { fontSize: 7, color: MUTE, textTransform: "uppercase", letterSpacing: 0.4 },
-  metaVal: { fontSize: 10, fontFamily: "Helvetica-Bold", marginTop: 2 },
+  metaVal: { fontSize: 10, fontFamily: "QSansBold", marginTop: 2 },
 
   intro: { fontSize: 9.5, lineHeight: 1.5, color: INK, marginTop: 16, marginBottom: 4 },
 
   hero: { flexDirection: "row", marginTop: 10 },
   heroCell: { flex: 1, borderWidth: 1, borderColor: LINE, borderRadius: 4, padding: 10, alignItems: "center", marginRight: 8 },
-  heroNum: { fontSize: 24, fontFamily: "Helvetica-Bold", color: INK },
+  heroNum: { fontSize: 24, fontFamily: "QSansBold", color: INK },
   heroLab: { fontSize: 6.8, color: MUTE, textTransform: "uppercase", letterSpacing: 0.3, marginTop: 3, textAlign: "center" },
 
   sectionBar: { flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#8A6A00", paddingBottom: 3, marginTop: 16, marginBottom: 6 },
   swatch: { width: 6, height: 6, backgroundColor: GOLD, marginRight: 6 },
-  sectionTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
+  sectionTitle: { fontSize: 8, fontFamily: "QSansBold", color: MUTE, letterSpacing: 1, textTransform: "uppercase" },
   sectionNote: { fontSize: 7.5, color: MUTE, marginLeft: 7 },
 
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#EDE6D6" },
   rowHead: { backgroundColor: COAL, borderBottomWidth: 0 },
-  th: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: "#fff", textTransform: "uppercase", letterSpacing: 0.3, paddingVertical: 6, paddingHorizontal: 7 },
+  th: { fontSize: 7.5, fontFamily: "QSansBold", color: "#fff", textTransform: "uppercase", letterSpacing: 0.3, paddingVertical: 6, paddingHorizontal: 7 },
   td: { fontSize: 8.5, paddingVertical: 6, paddingHorizontal: 7 },
 
   note: { fontSize: 8, color: MUTE, marginTop: 8, lineHeight: 1.45 },
-  cleanNote: { fontSize: 9.5, color: PASS, fontFamily: "Helvetica-Bold", marginTop: 6 },
+  cleanNote: { fontSize: 9.5, color: PASS, fontFamily: "QSansBold", marginTop: 6 },
   empty: { fontSize: 8.5, color: MUTE, fontStyle: "italic", marginTop: 4 },
 
   rateRow: { flexDirection: "row", marginTop: 4 },
   rateCell: { flex: 1, paddingVertical: 8, paddingHorizontal: 10, borderLeftWidth: 3, backgroundColor: "#FAF7F0" },
-  rateNum: { fontSize: 16, fontFamily: "Helvetica-Bold" },
+  rateNum: { fontSize: 16, fontFamily: "QSansBold" },
   rateLabel: { fontSize: 6.8, color: MUTE, textTransform: "uppercase", marginTop: 2, letterSpacing: 0.3 },
 
   close: { marginTop: 22, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 12 },
   closeText: { fontSize: 9, lineHeight: 1.5, color: INK },
   sign: { flexDirection: "row", marginTop: 26 },
   signCell: { flex: 1, marginRight: 20 },
-  signLine: { borderBottomWidth: 1, borderBottomColor: INK, minHeight: 16, fontSize: 9, fontFamily: "Helvetica-Bold" },
+  signLine: { borderBottomWidth: 1, borderBottomColor: INK, minHeight: 16, fontSize: 9, fontFamily: "QSansBold" },
   signLab: { fontSize: 7, color: MUTE, marginTop: 3 },
 
   footer: { position: "absolute", bottom: 16, left: 34, right: 34, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 4, alignItems: "center" },
@@ -412,6 +413,6 @@ const s = StyleSheet.create({
   lead: { fontSize: 8.5, color: INK, lineHeight: 1.45 },
   visit: { borderWidth: 0.5, borderColor: "#D9D2C4", borderRadius: 3, padding: 6, marginBottom: 7 },
   visitHead: { borderBottomWidth: 0.5, borderColor: "#E6E0D2", paddingBottom: 3, marginBottom: 2 },
-  visitSerial: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK },
+  visitSerial: { fontSize: 8.5, fontFamily: "QSansBold", color: INK },
   visitMeta: { fontSize: 7, color: MUTE, marginTop: 1 },
 });

@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY } from "@/lib/company";
 import { PdfHeader } from "./shared";
 import { QrSummary, RefinedFooter } from "./refined";
@@ -87,46 +88,46 @@ function PayTable({ pairs }) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
-  titleBadge: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
-  statusBadge: { fontSize: 8, fontFamily: "Helvetica-Bold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
+  titleBadge: { fontSize: 13, fontFamily: "QSansBold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
+  statusBadge: { fontSize: 8, fontFamily: "QSansBold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
   // Account card.
   card: { flexDirection: "row", marginTop: 12, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   acctMain: { width: "55%", padding: 8, borderRightWidth: 0.7, borderRightColor: "#C9C1B0" },
-  acctLabel: { fontSize: 6.5, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
-  acctName: { fontSize: 12, fontFamily: "Helvetica-Bold", color: COAL },
+  acctLabel: { fontSize: 6.5, fontFamily: "QSansBold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
+  acctName: { fontSize: 12, fontFamily: "QSansBold", color: COAL },
   acctLine: { fontSize: 8, color: INK, marginTop: 2 },
   acctSide: { width: "45%" },
   sumRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0", minHeight: 15, alignItems: "center" },
-  sumK: { width: "48%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
+  sumK: { width: "48%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "QSansBold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
   sumV: { width: "52%", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 8, color: INK, fontFamily: "Courier-Bold", textAlign: "right" },
   sumVbold: { color: COAL, fontSize: 8.5 },
   // Transactions table.
   secLabel: { marginTop: 14, flexDirection: "row", alignItems: "center" },
   secDot: { width: 7, height: 7, borderRadius: 1.5, backgroundColor: GOLD_DK, marginRight: 5 },
-  secText: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.6 },
+  secText: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.6 },
   secNote: { fontSize: 7.5, color: MUTE, marginLeft: 4 },
   table: { marginTop: 6, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   head: { flexDirection: "row", backgroundColor: COAL },
-  hCell: { color: "#fff", fontSize: 7.5, fontFamily: "Helvetica-Bold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
+  hCell: { color: "#fff", fontSize: 7.5, fontFamily: "QSansBold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
   tr: { flexDirection: "row", borderTopWidth: 0.5, borderTopColor: "#C9C1B0", alignItems: "stretch", minHeight: 17 },
   trAlt: { backgroundColor: "#FBF8F1" },
   trOpen: { backgroundColor: "#F5EEDD" },
   cell: { fontSize: 8, color: INK, paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#EFE9DB", justifyContent: "center" },
   cellNum: { fontSize: 8, color: INK, fontFamily: "Courier-Bold", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#EFE9DB", justifyContent: "center", textAlign: "right" },
-  typePill: { fontSize: 6.6, fontFamily: "Helvetica-Bold", color: "#fff", backgroundColor: COAL, paddingVertical: 1.5, paddingHorizontal: 4, borderRadius: 2, textTransform: "uppercase", alignSelf: "flex-start" },
+  typePill: { fontSize: 6.6, fontFamily: "QSansBold", color: "#fff", backgroundColor: COAL, paddingVertical: 1.5, paddingHorizontal: 4, borderRadius: 2, textTransform: "uppercase", alignSelf: "flex-start" },
   typePillPay: { backgroundColor: CREDIT },
   due: { fontSize: 6.8, color: MUTE },
   // Balance-due bar.
   dueBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: COAL, paddingVertical: 7, paddingHorizontal: 10, marginTop: 8, borderRadius: 3 },
-  dueK: { fontSize: 9, color: GOLD, fontFamily: "Helvetica-Bold", letterSpacing: 0.5 },
+  dueK: { fontSize: 9, color: GOLD, fontFamily: "QSansBold", letterSpacing: 0.5 },
   dueAsOf: { fontSize: 7, color: "#C9C1B0", marginLeft: 6 },
   dueV: { fontSize: 11.5, color: "#fff", fontFamily: "Courier-Bold" },
   // Aging strip.
   agingWrap: { flexDirection: "row", marginTop: 10, borderWidth: 0.6, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   agCell: { flex: 1, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#C9C1B0", alignItems: "center" },
-  agK: { fontSize: 6.6, fontFamily: "Helvetica-Bold", color: MUTE, textTransform: "uppercase", letterSpacing: 0.4 },
+  agK: { fontSize: 6.6, fontFamily: "QSansBold", color: MUTE, textTransform: "uppercase", letterSpacing: 0.4 },
   agV: { fontSize: 8.4, fontFamily: "Courier-Bold", color: INK, marginTop: 2 },
   agAged: { backgroundColor: "#FBEDEC" },
   agAgedV: { color: FLAG },
@@ -136,13 +137,13 @@ const s = StyleSheet.create({
   payWrap: { marginTop: 12 },
   payBanner: { backgroundColor: COAL, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingVertical: 4, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" },
   payBannerDot: { width: 7, height: 7, borderRadius: 2, backgroundColor: GOLD, marginRight: 6 },
-  payBannerText: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
+  payBannerText: { fontSize: 8.5, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
   payTable: { borderWidth: 0.6, borderColor: "#C9C1B0", borderTopWidth: 0, overflow: "hidden" },
   payBand: { flexDirection: "row" },
   payHeadCell: { backgroundColor: "#22201C", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, justifyContent: "center" },
-  payHeadText: { fontSize: 6.6, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
+  payHeadText: { fontSize: 6.6, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
   payValCell: { paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#C9C1B0", justifyContent: "center" },
-  payValText: { fontSize: 8.2, fontFamily: "Helvetica-Bold", color: INK, textAlign: "center" },
+  payValText: { fontSize: 8.2, fontFamily: "QSansBold", color: INK, textAlign: "center" },
   legal: { marginTop: 12, fontSize: 7.6, color: MUTE, lineHeight: 1.4 },
 });
 

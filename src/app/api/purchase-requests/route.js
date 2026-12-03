@@ -97,7 +97,7 @@ export async function POST(req) {
   const created = await prisma.purchaseRequest.create({
     data: {
       number,
-      status: body.draft === true ? "DRAFT" : "PENDING",
+      status: body.draft === true ? "DRAFT" : "PENDING_HOD",
       requestedByName: user.name,
       requestedById: user.sub || null,
       title: String(body.title || "").trim() || null,

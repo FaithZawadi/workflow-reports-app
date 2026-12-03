@@ -44,6 +44,7 @@ export const ALL_ROLES = [
   "MANAGER",
   "PROJECT_MANAGER",
   "TECHNICAL_MANAGER",
+  "PROCUREMENT_MANAGER",
   "CFO",
   "MANAGING_DIRECTOR",
   "ADMIN",
@@ -150,21 +151,25 @@ export const canSeeInvoices = (input) => intersects(input, INVOICE_ROLES);
 
 // Local Purchase Orders are raised by managers, the CFO and the Managing
 // Director — never technicians (who raise purchase requests instead) — and
-// approved up a three-stage chain: Technical Manager -> Chief Finance Officer
+// approved up a three-stage chain: Procurement Manager -> Chief Finance Officer
 // -> Managing Director.
 export const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+// Stage 1 of the LPO chain is the Procurement Manager. (LPO_TM_ROLES is kept for
+// backwards compatibility but no longer gates a stage.)
+export const LPO_PROC_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
 export const LPO_TM_ROLES = ["TECHNICAL_MANAGER", "ADMIN"];
 export const LPO_CFO_ROLES = ["CFO", "ADMIN"];
 export const LPO_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
 // Anyone who can create or approve an LPO can open the LPO list.
-export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_TM_ROLES, ...LPO_CFO_ROLES, ...LPO_MD_ROLES])];
+export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_PROC_ROLES, ...LPO_CFO_ROLES, ...LPO_MD_ROLES])];
 export const canSeeLpos = (input) => intersects(input, LPO_ROLES);
 export const canCreateLpos = (input) => intersects(input, LPO_CREATE_ROLES);
 
 // The pending status each approval role acts on, and whether a user may act on
-// the order's current stage.
+// the order's current stage. The PENDING_TM status value is retained for in-flight
+// orders but is now the Procurement Manager's stage.
 export const LPO_STAGE_ROLES = {
-  PENDING_TM: LPO_TM_ROLES,
+  PENDING_TM: LPO_PROC_ROLES,
   PENDING_CFO: LPO_CFO_ROLES,
   PENDING_MD: LPO_MD_ROLES,
 };
@@ -173,11 +178,27 @@ export const canApproveLpoStage = (status, input) => {
   return roles ? intersects(input, roles) : false;
 };
 
-// Purchase requests: any staffer (technicians included) may raise one; managers
-// review (approve/decline) them, and an approved request can be raised as an LPO
-// by the LPO creators.
-export const PR_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
-export const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"];
+// Purchase requests: any staffer (technicians included) may raise one. They are
+// approved up a three-stage chain: Head of Department (the department managers) ->
+// Chief Finance Officer -> Managing Director. An approved request can then be
+// raised as an LPO by the LPO creators.
+export const PR_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+// Stage roles. The legacy single-stage "PENDING" is treated as the HOD stage.
+export const PR_HOD_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"];
+export const PR_PR_CFO_ROLES = ["CFO", "ADMIN"];
+export const PR_PR_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const PR_STAGE_ROLES = {
+  PENDING: PR_HOD_ROLES, // legacy rows awaiting their first review
+  PENDING_HOD: PR_HOD_ROLES,
+  PENDING_CFO: PR_PR_CFO_ROLES,
+  PENDING_MD: PR_PR_MD_ROLES,
+};
+export const canApprovePrStage = (status, input) => {
+  const roles = PR_STAGE_ROLES[status];
+  return roles ? intersects(input, roles) : false;
+};
+// Everyone in the approval chain can open the review queue and see all requests.
+export const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 export const canSeePurchaseRequests = (input) => intersects(input, PR_CREATE_ROLES);
 export const canCreatePurchaseRequests = (input) => intersects(input, PR_CREATE_ROLES);
 export const canReviewPurchaseRequests = (input) => intersects(input, PR_REVIEW_ROLES);

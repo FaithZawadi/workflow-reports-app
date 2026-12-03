@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY, DEFAULT_PAYMENT_DETAILS } from "@/lib/company";
 import { PdfHeader } from "./shared";
 import { QrSummary, RefinedFooter } from "./refined";
@@ -86,27 +87,27 @@ function PayTable({ pairs }) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
-  titleBadge: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
-  statusBadge: { fontSize: 8, fontFamily: "Helvetica-Bold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
+  titleBadge: { fontSize: 13, fontFamily: "QSansBold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
+  statusBadge: { fontSize: 8, fontFamily: "QSansBold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
   subjectBar: { marginTop: 8, backgroundColor: "#F5EEDD", borderLeftWidth: 3, borderLeftColor: GOLD_DK, paddingVertical: 4, paddingHorizontal: 8 },
-  subjectLabel: { fontSize: 6.5, color: MUTE, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.6 },
-  subjectText: { fontSize: 10, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", marginTop: 1 },
+  subjectLabel: { fontSize: 6.5, color: MUTE, fontFamily: "QSansBold", textTransform: "uppercase", letterSpacing: 0.6 },
+  subjectText: { fontSize: 10, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", marginTop: 1 },
   // Bill-to card.
   clientCard: { flexDirection: "row", marginTop: 12, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   clientMain: { width: "58%", padding: 8, borderRightWidth: 0.7, borderRightColor: "#C9C1B0" },
-  clientLabel: { fontSize: 6.5, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
-  clientName: { fontSize: 12, fontFamily: "Helvetica-Bold", color: COAL },
+  clientLabel: { fontSize: 6.5, fontFamily: "QSansBold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
+  clientName: { fontSize: 12, fontFamily: "QSansBold", color: COAL },
   clientLine: { fontSize: 8, color: INK, marginTop: 2 },
   clientSide: { width: "42%" },
   csRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0", minHeight: 15, alignItems: "center" },
-  csK: { width: "42%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
+  csK: { width: "42%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "QSansBold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
   csV: { width: "58%", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 8, color: INK },
   // Items table.
   itemsTable: { marginTop: 12, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   itemsHead: { flexDirection: "row", backgroundColor: COAL },
-  ihCell: { color: "#fff", fontSize: 7.5, fontFamily: "Helvetica-Bold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
+  ihCell: { color: "#fff", fontSize: 7.5, fontFamily: "QSansBold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
   itemsRow: { flexDirection: "row", borderTopWidth: 0.5, borderTopColor: "#C9C1B0", alignItems: "stretch", minHeight: 19 },
   itemsRowAlt: { backgroundColor: "#FBF8F1" },
   iCell: { fontSize: 8.5, color: INK, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#EFE9DB", justifyContent: "center" },
@@ -114,15 +115,15 @@ const s = StyleSheet.create({
   // Totals panel.
   totalsBox: { width: "50%", borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   tRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4.5, paddingHorizontal: 9, borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0" },
-  tK: { fontSize: 8.5, color: MUTE, fontFamily: "Helvetica-Bold" },
+  tK: { fontSize: 8.5, color: MUTE, fontFamily: "QSansBold" },
   tV: { fontSize: 8.5, color: INK, fontFamily: "Courier-Bold" },
   tGrand: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: COAL, paddingVertical: 6, paddingHorizontal: 9 },
-  tGK: { fontSize: 9, color: GOLD, fontFamily: "Helvetica-Bold", letterSpacing: 0.5 },
+  tGK: { fontSize: 9, color: GOLD, fontFamily: "QSansBold", letterSpacing: 0.5 },
   tGV: { fontSize: 10.5, color: "#fff", fontFamily: "Courier-Bold" },
-  words: { marginTop: 8, fontSize: 9, fontFamily: "Helvetica-Bold" },
+  words: { marginTop: 8, fontSize: 9, fontFamily: "QSansBold" },
   // Terms box.
   termsFull: { marginTop: 10, padding: 8, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1" },
-  blockTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 4, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, paddingBottom: 2 },
+  blockTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 4, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, paddingBottom: 2 },
   termsText: { fontSize: 7.8, color: INK, lineHeight: 1.5 },
   note: { marginTop: 10, padding: 6, borderWidth: 1, borderColor: GOLD_DK, backgroundColor: "#FCF7EA" },
   noteText: { fontSize: 8, color: INK },
@@ -130,13 +131,13 @@ const s = StyleSheet.create({
   payWrap: { marginTop: 14 },
   payBanner: { backgroundColor: COAL, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingVertical: 4, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" },
   payBannerDot: { width: 7, height: 7, borderRadius: 2, backgroundColor: GOLD, marginRight: 6 },
-  payBannerText: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
+  payBannerText: { fontSize: 8.5, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
   payTable: { borderWidth: 0.6, borderColor: "#C9C1B0", borderTopWidth: 0, overflow: "hidden" },
   payBand: { flexDirection: "row" },
   payHeadCell: { backgroundColor: "#22201C", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, justifyContent: "center" },
-  payHeadText: { fontSize: 6.6, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
+  payHeadText: { fontSize: 6.6, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
   payValCell: { paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#C9C1B0", justifyContent: "center" },
-  payValText: { fontSize: 8.2, fontFamily: "Helvetica-Bold", color: INK, textAlign: "center" },
+  payValText: { fontSize: 8.2, fontFamily: "QSansBold", color: INK, textAlign: "center" },
 });
 
 function fmt(d) {
@@ -270,7 +271,7 @@ export function InvoiceDocument({ invoice, logoSrc, qrSrc }) {
 
         {inv.notes ? (
           <View style={s.note}>
-            <Text style={[s.noteText, { fontFamily: "Helvetica-Bold", marginBottom: 2 }]}>Notes</Text>
+            <Text style={[s.noteText, { fontFamily: "QSansBold", marginBottom: 2 }]}>Notes</Text>
             <Text style={s.noteText}>{inv.notes}</Text>
           </View>
         ) : null}

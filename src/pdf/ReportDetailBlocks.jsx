@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 
 // Renders the itemised blocks from itemizeReport() inside a PDF — every field,
 // checklist result, calibration grid, load-cell reading and note. Shared by the
@@ -14,18 +15,18 @@ const LINE = "#D9D2C4";
 const HEAD = "#F3EEE2";
 
 const s = StyleSheet.create({
-  blockTitle: { fontSize: 8, fontFamily: "Helvetica-Bold", color: INK, marginTop: 6, marginBottom: 3, textTransform: "uppercase", letterSpacing: 0.4 },
+  blockTitle: { fontSize: 8, fontFamily: "QSansBold", color: INK, marginTop: 6, marginBottom: 3, textTransform: "uppercase", letterSpacing: 0.4 },
   kvRow: { flexDirection: "row", marginBottom: 1.5 },
   kvKey: { width: "42%", fontSize: 7.5, color: MUTE },
-  kvVal: { width: "58%", fontSize: 7.5, color: INK, fontFamily: "Helvetica-Bold" },
+  kvVal: { width: "58%", fontSize: 7.5, color: INK, fontFamily: "QSansBold" },
   note: { fontSize: 7.5, color: INK, lineHeight: 1.35, marginBottom: 2 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: LINE },
-  th: { fontSize: 6.5, fontFamily: "Helvetica-Bold", color: INK, padding: 2.5, backgroundColor: HEAD },
+  th: { fontSize: 6.5, fontFamily: "QSansBold", color: INK, padding: 2.5, backgroundColor: HEAD },
   td: { fontSize: 7, color: INK, padding: 2.5 },
   chkItem: { width: "56%" },
   chkRes: { width: "16%", textAlign: "center" },
   chkRem: { width: "28%", color: FAIL },
-  pill: { fontSize: 6, fontFamily: "Helvetica-Bold" },
+  pill: { fontSize: 6, fontFamily: "QSansBold" },
 });
 
 function KeyVals({ entries }) {
@@ -52,7 +53,7 @@ function Checklist({ block }) {
       {block.items.filter((i) => i.answered || i.remark).map((i, ix) => (
         <View style={s.row} key={ix} wrap={false}>
           <Text style={[s.td, s.chkItem]}>{i.item}</Text>
-          <Text style={[s.td, s.chkRes, { color: i.ok === false ? FAIL : i.ok ? PASS : MUTE, fontFamily: "Helvetica-Bold" }]}>{i.result || "—"}</Text>
+          <Text style={[s.td, s.chkRes, { color: i.ok === false ? FAIL : i.ok ? PASS : MUTE, fontFamily: "QSansBold" }]}>{i.result || "—"}</Text>
           <Text style={[s.td, s.chkRem]}>{i.remark || ""}</Text>
         </View>
       ))}
@@ -90,7 +91,7 @@ function LoadCells({ block }) {
       </View>
       {block.rows.map((r, ri) => (
         <View style={s.row} key={ri} wrap={false}>
-          <Text style={[s.td, { width: w, fontFamily: "Helvetica-Bold", backgroundColor: HEAD }]}>{r.label}</Text>
+          <Text style={[s.td, { width: w, fontFamily: "QSansBold", backgroundColor: HEAD }]}>{r.label}</Text>
           {r.cells.map((cell, ci) => <Text style={[s.td, { width: w, textAlign: "right" }]} key={ci}>{cell || "—"}</Text>)}
         </View>
       ))}
@@ -102,7 +103,7 @@ function Weekly({ block }) {
   const verdict = block.pass === null ? "not completed" : block.pass ? "WITHIN LIMIT" : "OVER LIMIT — attention required";
   return (
     <View>
-      <Text style={[s.note, { fontFamily: "Helvetica-Bold", color: block.pass === false ? FAIL : INK }]}>
+      <Text style={[s.note, { fontFamily: "QSansBold", color: block.pass === false ? FAIL : INK }]}>
         Verdict: {verdict}  ·  limit {block.limit || "—"} kg{block.worst != null ? `  ·  worst spread ${block.worst}` : ""}
       </Text>
       <View style={s.row}>
@@ -137,7 +138,7 @@ export function ReportDetailBlocks({ blocks, photoCount }) {
           <Text style={s.blockTitle}>{b.title}{b.kind === "checklist" && b.flagged ? `  ·  ${b.flagged} flagged` : ""}</Text>
           {b.kind === "fields" ? <KeyVals entries={b.entries} /> : null}
           {b.kind === "note" ? <Text style={s.note}>{b.value}</Text> : null}
-          {b.kind === "choice" ? <Text style={[s.note, { fontFamily: "Helvetica-Bold" }]}>{b.value}</Text> : null}
+          {b.kind === "choice" ? <Text style={[s.note, { fontFamily: "QSansBold" }]}>{b.value}</Text> : null}
           {b.kind === "checklist" ? <Checklist block={b} /> : null}
           {b.kind === "grid" ? <Grid block={b} /> : null}
           {b.kind === "loadcells" ? <LoadCells block={b} /> : null}

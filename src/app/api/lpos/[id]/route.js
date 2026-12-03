@@ -12,7 +12,7 @@ const canCreate = (user) => rolesOf(user).some((r) => LPO_CREATE_ROLES.includes(
 // The next pending stage after the current one, and the fields to stamp when the
 // current stage is approved.
 const STAGE_FLOW = {
-  PENDING_TM: { next: "PENDING_CFO", by: "tmApprovedByName", id: "tmApprovedById", at: "tmApprovedAt", label: "Technical Manager" },
+  PENDING_TM: { next: "PENDING_CFO", by: "tmApprovedByName", id: "tmApprovedById", at: "tmApprovedAt", label: "Procurement Manager" },
   PENDING_CFO: { next: "PENDING_MD", by: "cfoApprovedByName", id: "cfoApprovedById", at: "cfoApprovedAt", label: "Chief Finance Officer" },
   PENDING_MD: { next: "APPROVED", by: "mdApprovedByName", id: "mdApprovedById", at: "mdApprovedAt", label: "Managing Director" },
 };

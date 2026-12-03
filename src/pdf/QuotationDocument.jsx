@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY, DEFAULT_PAYMENT_DETAILS, DEFAULT_QUOTE_TERMS } from "@/lib/company";
 import { PdfHeader } from "./shared";
 import { QrSummary, RefinedFooter } from "./refined";
@@ -91,55 +92,55 @@ function PayTable({ pairs }) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 26, paddingBottom: 74, paddingHorizontal: 32, fontSize: 9, color: INK, fontFamily: "QSans" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   brandRow: { flexDirection: "row", alignItems: "flex-start", flex: 1, paddingRight: 14 },
   logo: { width: 62, height: 62, marginRight: 12, objectFit: "contain" },
   brandText: { flex: 1, paddingTop: 2 },
-  brand: { fontSize: 15, fontFamily: "Helvetica-Bold", color: COAL, marginBottom: 2 },
+  brand: { fontSize: 15, fontFamily: "QSansBold", color: COAL, marginBottom: 2 },
   brandGold: { color: GOLD_DK },
-  tagline: { fontSize: 8, color: GOLD_DK, fontFamily: "Helvetica-Oblique", marginBottom: 2 },
-  accred: { fontSize: 6.8, color: MUTE, marginTop: 2, fontFamily: "Helvetica-Bold", letterSpacing: 0.3 },
-  contact: { fontSize: 7.2, color: INK, marginTop: 2, fontFamily: "Helvetica", lineHeight: 1.3 },
+  tagline: { fontSize: 8, color: GOLD_DK, fontFamily: "QSans-Oblique", marginBottom: 2 },
+  accred: { fontSize: 6.8, color: MUTE, marginTop: 2, fontFamily: "QSansBold", letterSpacing: 0.3 },
+  contact: { fontSize: 7.2, color: INK, marginTop: 2, fontFamily: "QSans", lineHeight: 1.3 },
   // Boxed DATE / NO / FILE NO panel, top-right (invoice style).
   metaBox: { borderWidth: 0.8, borderColor: COAL, width: 196 },
   metaLine: { flexDirection: "row", alignItems: "center", minHeight: 16, borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0" },
-  metaK: { width: "36%", alignSelf: "stretch", backgroundColor: "#F5EEDD", paddingVertical: 3.5, paddingHorizontal: 5, fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COAL, letterSpacing: 0.3, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
+  metaK: { width: "36%", alignSelf: "stretch", backgroundColor: "#F5EEDD", paddingVertical: 3.5, paddingHorizontal: 5, fontSize: 7.5, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.3, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
   metaV: { width: "64%", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.8, fontFamily: "Courier-Bold", color: COAL },
   rule: { borderBottomWidth: 2, borderBottomColor: COAL, marginTop: 5, marginBottom: 6 },
   titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   // Gold QUOTATION banner, matching the reference invoice.
-  titleBadge: { fontSize: 13, fontFamily: "Helvetica-Bold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
-  statusBadge: { fontSize: 8, fontFamily: "Helvetica-Bold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
+  titleBadge: { fontSize: 13, fontFamily: "QSansBold", color: COAL, backgroundColor: GOLD, paddingVertical: 3, paddingHorizontal: 12, letterSpacing: 1, textTransform: "uppercase" },
+  statusBadge: { fontSize: 8, fontFamily: "QSansBold", color: "#fff", paddingVertical: 2.5, paddingHorizontal: 6, borderRadius: 2 },
   row: { flexDirection: "row" },
-  key: { backgroundColor: "#F5EEDD", fontFamily: "Helvetica-Bold", padding: 3, width: "16%", borderWidth: 0.5, borderColor: "#C9C1B0", fontSize: 8 },
+  key: { backgroundColor: "#F5EEDD", fontFamily: "QSansBold", padding: 3, width: "16%", borderWidth: 0.5, borderColor: "#C9C1B0", fontSize: 8 },
   val: { padding: 3, width: "34%", borderWidth: 0.5, borderColor: "#C9C1B0", fontSize: 8 },
   subjectBar: { marginTop: 8, backgroundColor: "#F5EEDD", borderLeftWidth: 3, borderLeftColor: GOLD_DK, paddingVertical: 4, paddingHorizontal: 8 },
-  subjectLabel: { fontSize: 6.5, color: MUTE, fontFamily: "Helvetica-Bold", textTransform: "uppercase", letterSpacing: 0.6 },
-  subjectText: { fontSize: 10, fontFamily: "Helvetica-Bold", color: COAL, textTransform: "uppercase", marginTop: 1 },
-  th: { backgroundColor: COAL, color: "#fff", fontSize: 8, padding: 4, fontFamily: "Helvetica-Bold", borderRightWidth: 0.5, borderColor: "#2c2720" },
+  subjectLabel: { fontSize: 6.5, color: MUTE, fontFamily: "QSansBold", textTransform: "uppercase", letterSpacing: 0.6 },
+  subjectText: { fontSize: 10, fontFamily: "QSansBold", color: COAL, textTransform: "uppercase", marginTop: 1 },
+  th: { backgroundColor: COAL, color: "#fff", fontSize: 8, padding: 4, fontFamily: "QSansBold", borderRightWidth: 0.5, borderColor: "#2c2720" },
   td: { fontSize: 8.5, padding: 4, borderWidth: 0.5, borderColor: "#C9C1B0" },
   totalRow: { flexDirection: "row", justifyContent: "flex-end" },
-  totalKey: { width: "26%", padding: 3, fontFamily: "Helvetica-Bold", fontSize: 8.5, backgroundColor: "#F5EEDD", borderWidth: 0.5, borderColor: "#C9C1B0", textAlign: "right" },
+  totalKey: { width: "26%", padding: 3, fontFamily: "QSansBold", fontSize: 8.5, backgroundColor: "#F5EEDD", borderWidth: 0.5, borderColor: "#C9C1B0", textAlign: "right" },
   totalVal: { width: "22%", padding: 3, fontSize: 8.5, borderWidth: 0.5, borderColor: "#C9C1B0", textAlign: "right" },
-  words: { marginTop: 8, fontSize: 9, fontFamily: "Helvetica-Bold" },
+  words: { marginTop: 8, fontSize: 9, fontFamily: "QSansBold" },
   // --- Preset table quotation ---------------------------------------------
   // "Prepared for" card + details.
   clientCard: { flexDirection: "row", marginTop: 12, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   clientMain: { width: "58%", padding: 8, borderRightWidth: 0.7, borderRightColor: "#C9C1B0" },
-  clientLabel: { fontSize: 6.5, fontFamily: "Helvetica-Bold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
-  clientName: { fontSize: 12, fontFamily: "Helvetica-Bold", color: COAL },
+  clientLabel: { fontSize: 6.5, fontFamily: "QSansBold", color: MUTE, letterSpacing: 0.8, marginBottom: 3 },
+  clientName: { fontSize: 12, fontFamily: "QSansBold", color: COAL },
   clientLine: { fontSize: 8, color: INK, marginTop: 2 },
   clientSide: { width: "42%" },
   csRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0", minHeight: 15, alignItems: "center" },
-  csK: { width: "42%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
+  csK: { width: "42%", alignSelf: "stretch", backgroundColor: "#FAF4E6", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 7.5, fontFamily: "QSansBold", color: COAL, borderRightWidth: 0.5, borderRightColor: "#C9C1B0" },
   csV: { width: "58%", paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 8, color: INK },
   // Line-items table.
   itemsTable: { marginTop: 12, borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   itemsHead: { flexDirection: "row", backgroundColor: COAL },
   // Column dividers in the coal header are black (matching the background) — a
   // thin white line here renders with a green fringe in some PDF viewers.
-  ihCell: { color: "#fff", fontSize: 7.5, fontFamily: "Helvetica-Bold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
+  ihCell: { color: "#fff", fontSize: 7.5, fontFamily: "QSansBold", letterSpacing: 0.4, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK },
   itemsRow: { flexDirection: "row", borderTopWidth: 0.5, borderTopColor: "#C9C1B0", alignItems: "stretch", minHeight: 19 },
   itemsRowAlt: { backgroundColor: "#FBF8F1" },
   iCell: { fontSize: 8.5, color: INK, paddingVertical: 5, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#EFE9DB", justifyContent: "center" },
@@ -148,10 +149,10 @@ const s = StyleSheet.create({
   totalsWrap: { flexDirection: "row", justifyContent: "flex-end", marginTop: 8 },
   totalsBox: { width: "50%", borderWidth: 0.7, borderColor: "#C9C1B0", borderRadius: 3, overflow: "hidden" },
   tRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4.5, paddingHorizontal: 9, borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0" },
-  tK: { fontSize: 8.5, color: MUTE, fontFamily: "Helvetica-Bold" },
+  tK: { fontSize: 8.5, color: MUTE, fontFamily: "QSansBold" },
   tV: { fontSize: 8.5, color: INK, fontFamily: "Courier-Bold" },
   tGrand: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: COAL, paddingVertical: 6, paddingHorizontal: 9 },
-  tGK: { fontSize: 9, color: GOLD, fontFamily: "Helvetica-Bold", letterSpacing: 0.5 },
+  tGK: { fontSize: 9, color: GOLD, fontFamily: "QSansBold", letterSpacing: 0.5 },
   tGV: { fontSize: 10.5, color: "#fff", fontFamily: "Courier-Bold" },
   note: { marginTop: 10, padding: 6, borderWidth: 1, borderColor: GOLD_DK, backgroundColor: "#FCF7EA" },
   noteText: { fontSize: 8, color: INK },
@@ -161,33 +162,33 @@ const s = StyleSheet.create({
   blocks: { flexDirection: "row", marginTop: 12 },
   pay: { flex: 1, padding: 8, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1", marginRight: 8 },
   terms: { flex: 1, padding: 8, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1" },
-  blockTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 4, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, paddingBottom: 2 },
+  blockTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 4, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, paddingBottom: 2 },
   payText: { fontSize: 7.8, color: INK, lineHeight: 1.5, fontFamily: "Courier" },
   termsText: { fontSize: 7.8, color: INK, lineHeight: 1.5 },
   // Modern full-width payment-details table (label header row + value row).
   payWrap: { marginTop: 14 },
   payBanner: { backgroundColor: COAL, borderTopLeftRadius: 4, borderTopRightRadius: 4, paddingVertical: 4, paddingHorizontal: 8, flexDirection: "row", alignItems: "center" },
   payBannerDot: { width: 7, height: 7, borderRadius: 2, backgroundColor: GOLD, marginRight: 6 },
-  payBannerText: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
+  payBannerText: { fontSize: 8.5, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 1 },
   payTable: { borderWidth: 0.6, borderColor: "#C9C1B0", borderTopWidth: 0, overflow: "hidden" },
   payBand: { flexDirection: "row" },
   payHeadCell: { backgroundColor: "#22201C", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: GOLD_DK, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK, justifyContent: "center" },
-  payHeadText: { fontSize: 6.6, fontFamily: "Helvetica-Bold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
+  payHeadText: { fontSize: 6.6, fontFamily: "QSansBold", color: GOLD, textTransform: "uppercase", letterSpacing: 0.4, textAlign: "center" },
   payValCell: { paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "#C9C1B0", justifyContent: "center" },
-  payValText: { fontSize: 8.2, fontFamily: "Helvetica-Bold", color: INK, textAlign: "center" },
+  payValText: { fontSize: 8.2, fontFamily: "QSansBold", color: INK, textAlign: "center" },
   termsFull: { marginTop: 10, padding: 8, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1" },
   qrBlock: { flexDirection: "row", alignItems: "center", marginTop: 14, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: "#C9C1B0" },
   qrImg: { width: 40, height: 40 },
   // Pinned bottom-right, above the footer, page 1 only.
   qrFixed: { position: "absolute", bottom: 33, right: 32, alignItems: "flex-end" },
   qrText: { flex: 1 },
-  qrTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
+  qrTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4 },
   qrSub: { fontSize: 7.5, color: MUTE, marginTop: 2, lineHeight: 1.3, maxWidth: 260 },
   // Amendment / revision history block.
   amendWrap: { marginTop: 12, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1" },
-  amendTitle: { fontSize: 8.5, fontFamily: "Helvetica-Bold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, padding: 6, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK },
+  amendTitle: { fontSize: 8.5, fontFamily: "QSansBold", color: INK, textTransform: "uppercase", letterSpacing: 0.4, padding: 6, borderBottomWidth: 0.5, borderBottomColor: GOLD_DK },
   amendRow: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0", paddingVertical: 3, paddingHorizontal: 6 },
-  amendRev: { width: "12%", fontSize: 8, fontFamily: "Helvetica-Bold", color: COAL },
+  amendRev: { width: "12%", fontSize: 8, fontFamily: "QSansBold", color: COAL },
   amendWho: { width: "26%", fontSize: 8 },
   amendWhen: { width: "26%", fontSize: 7.5, color: MUTE, fontFamily: "Courier" },
   amendNote: { width: "36%", fontSize: 8 },
@@ -334,7 +335,7 @@ export function QuotationDocument({ quotation, logoSrc, qrSrc, internal = false 
 
         {q.notes ? (
           <View style={s.note}>
-            <Text style={[s.noteText, { fontFamily: "Helvetica-Bold", marginBottom: 2 }]}>Notes</Text>
+            <Text style={[s.noteText, { fontFamily: "QSansBold", marginBottom: 2 }]}>Notes</Text>
             <Text style={s.noteText}>{q.notes}</Text>
           </View>
         ) : null}
@@ -345,11 +346,11 @@ export function QuotationDocument({ quotation, logoSrc, qrSrc, internal = false 
             {Number(q.vatRate || 0) ? ` and VAT is charged at ${Number(q.vatRate)}%` : ""}. Acceptance is recorded electronically in the QSL system.
           </Text>
           {q.status === "ACCEPTED" ? (
-            <Text style={{ fontSize: 9, color: PASS, fontFamily: "Helvetica-Bold", marginTop: 4 }}>
+            <Text style={{ fontSize: 9, color: PASS, fontFamily: "QSansBold", marginTop: 4 }}>
               ACCEPTED by the client on {fmt(q.decidedAt, true)} EAT.
             </Text>
           ) : q.status === "DECLINED" ? (
-            <Text style={{ fontSize: 9, color: FAIL, fontFamily: "Helvetica-Bold", marginTop: 4 }}>
+            <Text style={{ fontSize: 9, color: FAIL, fontFamily: "QSansBold", marginTop: 4 }}>
               DECLINED by the client on {fmt(q.decidedAt, true)} EAT.
             </Text>
           ) : null}

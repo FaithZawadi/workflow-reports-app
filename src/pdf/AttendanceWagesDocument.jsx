@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { PdfHeader, PdfFooter, TitlePill, R } from "./shared";
 
 const GOLD = "#F5A800";
@@ -11,13 +12,13 @@ const FAIL = "#B03A2E";
 const money = (n) => (n == null ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 72, paddingHorizontal: 32, fontFamily: "Helvetica", fontSize: 8.5, color: INK },
+  page: { paddingTop: 26, paddingBottom: 72, paddingHorizontal: 32, fontFamily: "QSans", fontSize: 8.5, color: INK },
   sub: { fontSize: 8.5, color: MUTE, marginTop: 2 },
   note: { fontSize: 7.4, color: MUTE, marginTop: 3, lineHeight: 1.35 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#E4DCCB", alignItems: "stretch" },
-  th: { fontSize: 7, fontFamily: "Helvetica-Bold", color: "#fff", backgroundColor: COAL, paddingVertical: 5, paddingHorizontal: 4 },
+  th: { fontSize: 7, fontFamily: "QSansBold", color: "#fff", backgroundColor: COAL, paddingVertical: 5, paddingHorizontal: 4 },
   td: { fontSize: 8, color: INK, paddingVertical: 5, paddingHorizontal: 4, justifyContent: "center" },
-  tdName: { fontSize: 8.4, color: INK, fontFamily: "Helvetica-Bold" },
+  tdName: { fontSize: 8.4, color: INK, fontFamily: "QSansBold" },
   tdSmall: { fontSize: 6.8, color: MUTE },
   num: { fontFamily: "Courier" },
   // column widths
@@ -31,8 +32,8 @@ const s = StyleSheet.create({
   cRate: { width: "10%", textAlign: "right" },
   cPay: { width: "11%", textAlign: "right" },
   totRow: { flexDirection: "row", backgroundColor: COAL, marginTop: 2, paddingVertical: 7, paddingHorizontal: 4, alignItems: "center" },
-  totLabel: { fontSize: 9, fontFamily: "Helvetica-Bold", color: GOLD, letterSpacing: 0.5, flex: 1 },
-  totCell: { fontSize: 9, fontFamily: "Helvetica-Bold", color: "#fff" },
+  totLabel: { fontSize: 9, fontFamily: "QSansBold", color: GOLD, letterSpacing: 0.5, flex: 1 },
+  totCell: { fontSize: 9, fontFamily: "QSansBold", color: "#fff" },
   totPay: { fontSize: 10.5, fontFamily: "Courier-Bold", color: GOLD },
 });
 

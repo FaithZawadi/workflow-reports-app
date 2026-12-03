@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
+import "./fonts";
 import { COMPANY } from "@/lib/company";
 
 // The QSL Material Requisition Form (QSL-A2), rendered to match the printed A2
@@ -15,40 +16,40 @@ const RED = "#C0392B";
 const LINE = "#111";
 
 const s = StyleSheet.create({
-  page: { paddingTop: 22, paddingBottom: 54, paddingHorizontal: 26, fontSize: 9, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 22, paddingBottom: 54, paddingHorizontal: 26, fontSize: 9, color: INK, fontFamily: "QSans" },
   // masthead
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   brand: { flexDirection: "row", alignItems: "center" },
   logo: { width: 40, height: 40, marginRight: 8, objectFit: "contain" },
-  brandName: { fontSize: 15, fontFamily: "Helvetica-Bold", color: COAL, letterSpacing: 0.3 },
-  brandSub: { fontSize: 7, color: GOLD_DK, fontFamily: "Helvetica-Bold" },
+  brandName: { fontSize: 15, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.3 },
+  brandSub: { fontSize: 7, color: GOLD_DK, fontFamily: "QSansBold" },
   headRight: { alignItems: "flex-end" },
   serial: { fontSize: 12, fontFamily: "Courier-Bold", color: RED, letterSpacing: 1 },
   tagline: { fontSize: 6.5, color: "#fff", backgroundColor: COAL, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 2, marginTop: 3 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 8, marginBottom: 8 },
-  titlePill: { backgroundColor: GOLD, color: COAL, fontFamily: "Helvetica-Bold", fontSize: 11, letterSpacing: 0.5, paddingVertical: 3, paddingHorizontal: 10, textTransform: "uppercase" },
-  codePill: { marginLeft: 8, backgroundColor: COAL, color: "#fff", fontFamily: "Helvetica-Bold", fontSize: 10, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 2 },
+  titlePill: { backgroundColor: GOLD, color: COAL, fontFamily: "QSansBold", fontSize: 11, letterSpacing: 0.5, paddingVertical: 3, paddingHorizontal: 10, textTransform: "uppercase" },
+  codePill: { marginLeft: 8, backgroundColor: COAL, color: "#fff", fontFamily: "QSansBold", fontSize: 10, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 2 },
   // header grid
   grid: { borderWidth: 1, borderColor: LINE },
   gRow: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: LINE },
   gRowLast: { flexDirection: "row" },
   gCell: { flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingHorizontal: 5, minHeight: 20 },
-  gLabel: { fontFamily: "Helvetica-Bold", fontSize: 8.5, marginRight: 4 },
+  gLabel: { fontFamily: "QSansBold", fontSize: 8.5, marginRight: 4 },
   gVal: { fontSize: 9, color: COAL, flex: 1 },
   vdiv: { borderRightWidth: 1, borderRightColor: LINE },
   // items table
   table: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, marginTop: 0 },
   thead: { flexDirection: "row", backgroundColor: "#efe8d8", borderTopWidth: 1, borderTopColor: LINE },
-  th: { fontFamily: "Helvetica-Bold", fontSize: 7.3, textAlign: "center", justifyContent: "center", alignItems: "center", paddingVertical: 3, paddingHorizontal: 2, borderRightWidth: 1, borderRightColor: LINE },
+  th: { fontFamily: "QSansBold", fontSize: 7.3, textAlign: "center", justifyContent: "center", alignItems: "center", paddingVertical: 3, paddingHorizontal: 2, borderRightWidth: 1, borderRightColor: LINE },
   puHead: { borderRightWidth: 1, borderRightColor: LINE },
-  puTop: { fontFamily: "Helvetica-Bold", fontSize: 6.6, textAlign: "center", paddingVertical: 1.5, borderBottomWidth: 1, borderBottomColor: LINE },
+  puTop: { fontFamily: "QSansBold", fontSize: 6.6, textAlign: "center", paddingVertical: 1.5, borderBottomWidth: 1, borderBottomColor: LINE },
   puSubRow: { flexDirection: "row" },
-  puSub: { fontFamily: "Helvetica-Bold", fontSize: 6.6, textAlign: "center", paddingVertical: 1.5 },
+  puSub: { fontFamily: "QSansBold", fontSize: 6.6, textAlign: "center", paddingVertical: 1.5 },
   tr: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE, minHeight: 18 },
   td: { fontSize: 8.5, paddingVertical: 3, paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: LINE, justifyContent: "center" },
   tdNum: { fontSize: 8.5, fontFamily: "Courier", textAlign: "right", paddingVertical: 3, paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: LINE, justifyContent: "center" },
   totalRow: { flexDirection: "row", borderTopWidth: 1.5, borderTopColor: LINE },
-  totalLabel: { fontFamily: "Helvetica-Bold", fontSize: 9, textAlign: "right", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 1, borderRightColor: LINE },
+  totalLabel: { fontFamily: "QSansBold", fontSize: 9, textAlign: "right", paddingVertical: 4, paddingHorizontal: 5, borderRightWidth: 1, borderRightColor: LINE },
   totalVal: { fontFamily: "Courier-Bold", fontSize: 9.5, color: COAL, textAlign: "right", paddingVertical: 4, paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: LINE },
   // footer
   foot: { position: "absolute", left: 26, right: 26, bottom: 18 },

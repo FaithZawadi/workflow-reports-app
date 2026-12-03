@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import "./fonts";
 import { PdfHeader, PdfFooter, TitlePill, R } from "./shared";
 
 const GOLD = "#F5A800";
@@ -22,9 +23,9 @@ function fmt(d) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 26, paddingBottom: 80, paddingHorizontal: 32, fontFamily: "Helvetica", fontSize: 8.5, color: INK },
+  page: { paddingTop: 26, paddingBottom: 80, paddingHorizontal: 32, fontFamily: "QSans", fontSize: 8.5, color: INK },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { fontSize: 13, fontFamily: "Helvetica-Bold", color: INK },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: INK },
   brandGold: { color: GOLD },
   accred: { fontSize: 6.5, color: MUTE, marginTop: 1 },
   contact: { fontSize: 7, color: MUTE, marginTop: 1 },
@@ -32,10 +33,10 @@ const s = StyleSheet.create({
   sys: { fontSize: 6.5, color: MUTE, fontFamily: "Courier" },
   mono: { fontSize: 7.5, color: INK, fontFamily: "Courier", marginTop: 1 },
   rule: { height: 2, backgroundColor: GOLD, marginTop: 8, marginBottom: 8 },
-  title: { fontSize: 15, fontFamily: "Helvetica-Bold", color: INK },
+  title: { fontSize: 15, fontFamily: "QSansBold", color: INK },
   sub: { fontSize: 8.5, color: MUTE, marginTop: 2 },
   row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: "#E4DCCB" },
-  th: { fontSize: 7, fontFamily: "Helvetica-Bold", color: "#fff", backgroundColor: COAL, padding: 4 },
+  th: { fontSize: 7, fontFamily: "QSansBold", color: "#fff", backgroundColor: COAL, padding: 4 },
   td: { fontSize: 7.5, color: INK, padding: 4 },
   footer: { position: "absolute", bottom: 16, left: 30, right: 30, borderTopWidth: 2, borderTopColor: GOLD, paddingTop: 4, alignItems: "center" },
   footText: { fontSize: 6.5, color: MUTE, fontFamily: "Courier", textAlign: "center" },
@@ -71,7 +72,7 @@ export function AuditLogDocument({ logs = [], filterLabel, generatedByName, logo
             <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
               <Text style={[s.td, { width: "16%", fontFamily: "Courier", fontSize: 6.8 }]}>{fmt(l.at)}</Text>
               <Text style={[s.td, { width: "16%" }]}>{l.actorName || "—"}{l.actorRole ? `\n${l.actorRole}` : ""}</Text>
-              <Text style={[s.td, { width: "11%", fontFamily: "Helvetica-Bold", color: ACTION_COLOR[l.action] || INK }]}>{l.action}</Text>
+              <Text style={[s.td, { width: "11%", fontFamily: "QSansBold", color: ACTION_COLOR[l.action] || INK }]}>{l.action}</Text>
               <Text style={[s.td, { width: "12%" }]}>{l.entity}{l.entityId ? `\n${l.entityId}` : ""}</Text>
               <Text style={[s.td, { width: "45%" }]}>{l.summary}</Text>
             </View>
