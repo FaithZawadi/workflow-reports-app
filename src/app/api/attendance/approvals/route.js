@@ -22,7 +22,10 @@ export async function GET() {
     take: 500,
     select: {
       id: true, at: true, shift: true, approvalReason: true, site: true, byManagerName: true,
-      worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true } },
+      // For a FACE case, the MD compares the face captured at clock-in against the
+      // worker's registered face.
+      selfie: true, matchScore: true,
+      worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true, photo: true } },
     },
   });
 
@@ -37,6 +40,10 @@ export async function GET() {
     jobTitle: e.worker?.jobTitle || null,
     phone: e.worker?.phone || null,
     rate: e.worker?.dailyWage ?? null,
+    // Face evidence (only used by the UI for a FACE reason).
+    selfie: e.approvalReason === "FACE" ? e.selfie || null : null,
+    registeredFace: e.approvalReason === "FACE" ? e.worker?.photo || null : null,
+    matchScore: e.matchScore ?? null,
   }));
   return Response.json({ pending: out, count: out.length });
 }

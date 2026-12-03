@@ -73,19 +73,34 @@ function Approvals({ onChange }) {
   };
 
   const td = { fontSize: 13, padding: "9px 8px", borderBottom: "1px solid #f0ebe0", verticalAlign: "middle" };
-  const reasonLabel = (x) => x.reason === "DOUBLE" ? "Double shift (2nd shift in a day)" : x.reason === "SHORT" ? "Short shift (clocked out in first 2h)" : "Review";
+  const reasonLabel = (x) => x.reason === "DOUBLE" ? "Double shift (2nd shift in a day)" : x.reason === "SHORT" ? "Short shift (clocked out in first 2h)" : x.reason === "FACE" ? "Face didn’t match the registered worker" : "Review";
+  const reasonColor = (x) => x.reason === "DOUBLE" ? "#6b4ea0" : x.reason === "FACE" ? "#b03a2e" : "#a86a1a";
   const when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const faceImg = { width: 60, height: 60, borderRadius: 8, objectFit: "cover", border: "1px solid #e6dcc4" };
 
   return (
     <div style={{ marginTop: 12 }}>
-      <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Shifts needing your approval before they count toward pay: a shift where the worker clocked out within the first quarter (2h), and any second/double shift in a day. <b>Approve</b> to count it (short shifts pay a half shift, double shifts pay by hours worked), <b>Reject</b> to discard it.</p>
+      <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Entries needing your approval before they count toward pay: a <b>face that didn’t match</b> the registered worker, a shift where the worker clocked out within the first quarter (2h), and any second/double shift in a day. <b>Approve</b> to count it, <b>Reject</b> to discard it.</p>
       {rows.length === 0 && !busy && <div style={{ fontSize: 13, padding: 14, textAlign: "center", color: MUTE, background: "#f7f4ec", borderRadius: 10 }}>✓ Nothing waiting for approval.</div>}
       {rows.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", border: "1px solid #ecd9b0", background: "#fffdf7", borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
+          {x.reason === "FACE" && (
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <div style={{ textAlign: "center" }}>
+                {x.registeredFace ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={x.registeredFace} alt="" style={faceImg} /> : <div style={{ ...faceImg, background: "#eee" }} />}
+                <div style={{ fontSize: 9.5, color: MUTE, marginTop: 2 }}>Registered</div>
+              </div>
+              <div style={{ textAlign: "center" }}>
+                {x.selfie ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={x.selfie} alt="" style={{ ...faceImg, borderColor: "#e4b4ad" }} /> : <div style={{ ...faceImg, background: "#eee" }} />}
+                <div style={{ fontSize: 9.5, color: "#b03a2e", marginTop: 2 }}>Clocked in</div>
+              </div>
+            </div>
+          )}
           <div style={{ flex: 1, minWidth: 180 }}>
             <div style={{ fontWeight: 800, color: INK }}>{x.workerName}{x.jobTitle ? <span style={{ color: MUTE, fontWeight: 400 }}> · {x.jobTitle}</span> : ""}</div>
             <div style={{ fontSize: 12, color: MUTE, marginTop: 2 }}>
-              <span style={{ fontWeight: 800, color: x.reason === "DOUBLE" ? "#6b4ea0" : "#a86a1a" }}>{x.shift === "NIGHT" ? "🌙 Night" : "☀️ Day"} · {reasonLabel(x)}</span>
+              <span style={{ fontWeight: 800, color: reasonColor(x) }}>{x.shift === "NIGHT" ? "🌙 Night" : "☀️ Day"} · {reasonLabel(x)}</span>
+              {x.reason === "FACE" && x.matchScore != null ? <span style={{ color: MUTE, fontWeight: 400 }}> · distance {x.matchScore}</span> : null}
             </div>
             <div style={{ fontSize: 11.5, color: MUTE, marginTop: 2 }}>{when(x.at)}{x.site ? ` · ${x.site}` : ""}{x.byManagerName ? ` · by ${x.byManagerName}` : ""}{x.rate != null ? ` · ${money(x.rate)}/shift` : ""}</div>
           </div>

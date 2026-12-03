@@ -135,17 +135,33 @@ export default function ClockStation({ manager }) {
     bumpLocal(w.id, type, at);
 
     const selfie = grabFrame(videoRef.current);
+    // Strict face verification against the worker's registered face. faceResult:
+    //  MATCH    — the captured face matches the registered one (counts normally)
+    //  MISMATCH — a face was found but it is NOT the registered worker
+    //  NOFACE   — the check ran but no clear face was found in the selfie
+    //  SKIPPED  — can't verify (no camera/models, or no registered face)
+    // MISMATCH and NOFACE are "failed" entries: the server saves them pending
+    // Managing Director approval.
     let matched = null;
     let matchScore = null;
+    let faceResult = "SKIPPED";
     if (faceState === "ready" && Array.isArray(w.faceDescriptor) && w.faceDescriptor.length > 0 && selfie) {
       try {
         const desc = await descriptorFromDataUrl(selfie);
-        if (desc) { const dist = faceDistance(desc, w.faceDescriptor); matchScore = Math.round(dist * 1000) / 1000; matched = dist <= MATCH_THRESHOLD; }
-      } catch {}
+        if (desc) {
+          const dist = faceDistance(desc, w.faceDescriptor);
+          matchScore = Math.round(dist * 1000) / 1000;
+          matched = dist <= MATCH_THRESHOLD;
+          faceResult = matched ? "MATCH" : "MISMATCH";
+        } else {
+          faceResult = "NOFACE";
+          matched = false;
+        }
+      } catch { faceResult = "SKIPPED"; }
     }
 
     const loc = await getLocation();
-    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, site: site || undefined, ...loc };
+    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, faceResult, site: site || undefined, ...loc };
     const tag = matched === false ? " · face unverified" : "";
     const hhmm = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -175,8 +191,8 @@ export default function ClockStation({ manager }) {
         // whole worker list on every punch (that's the slow part on a big roster).
         bumpLocal(w.id, d.type || type, at);
         if (d.pendingApproval) {
-          const why = d.approvalReason === "DOUBLE" ? "double shift" : d.approvalReason === "SHORT" ? "short shift" : "review";
-          flash(`${w.name} clocked ${d.type || type} · ${hhmm} — ⏳ shift sent for MD approval (${why})`, true);
+          const why = d.approvalReason === "DOUBLE" ? "double shift" : d.approvalReason === "SHORT" ? "short shift" : d.approvalReason === "FACE" ? "face not verified" : "review";
+          flash(`${w.name} clocked ${d.type || type} · ${hhmm} — ⏳ sent for MD approval (${why})`, true);
         } else {
           flash(`${w.name} clocked ${d.type || type} · ${hhmm}${tag}`, true);
         }

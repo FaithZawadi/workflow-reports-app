@@ -93,10 +93,21 @@ export async function POST(req) {
   // shifts clocked before it are recorded as-is (no approval holds).
   const newRules = dayStr >= SHIFT_RULES_START;
 
-  // A second (double) shift in a day needs Managing Director approval: flag this
-  // clock-in as PENDING when it opens a new shift window and one already exists.
+  // Strict face verification: the device reports whether the captured face
+  // matched the worker's REGISTERED face. A MISMATCH (a different face) or NOFACE
+  // (no clear face in the selfie) is a failed entry and is held for Managing
+  // Director approval — it does not count until approved. SKIPPED (no camera /
+  // models, or an unregistered worker) can't be verified and passes through.
+  const faceResult = String(body.faceResult || "").toUpperCase();
+  const faceFailed = faceResult === "MISMATCH" || faceResult === "NOFACE";
+
+  // Approval holds: a failed face check (any punch) takes priority, otherwise a
+  // second (double) shift in a day. Flagged on the clock-IN that opens the shift.
   let approvalStatus = null, approvalReason = null;
-  if (newRules && type === "IN" && startsNewWindow && windows.length >= 1) {
+  if (type === "IN" && faceFailed) {
+    approvalStatus = "PENDING";
+    approvalReason = "FACE";
+  } else if (newRules && type === "IN" && startsNewWindow && windows.length >= 1) {
     approvalStatus = "PENDING";
     approvalReason = "DOUBLE";
   }
@@ -132,6 +143,19 @@ export async function POST(req) {
       await prisma.clockEvent.update({ where: { id: lastWin.startId }, data: { approvalStatus: "PENDING", approvalReason: "SHORT" } });
       pendingApproval = true;
       pendingReason = "SHORT";
+    } else if (startEv && startEv.approvalStatus === "PENDING") {
+      pendingApproval = true;
+    }
+  }
+
+  // A failed face check on a clock-OUT holds the shift too — flag the shift's
+  // opening clock-in for MD approval, unless it is already flagged / decided.
+  if (faceFailed && type === "OUT" && lastWin) {
+    const startEv = todays.find((e) => e.id === lastWin.startId);
+    if (startEv && !startEv.approvalStatus) {
+      await prisma.clockEvent.update({ where: { id: lastWin.startId }, data: { approvalStatus: "PENDING", approvalReason: "FACE" } });
+      pendingApproval = true;
+      pendingReason = "FACE";
     } else if (startEv && startEv.approvalStatus === "PENDING") {
       pendingApproval = true;
     }
