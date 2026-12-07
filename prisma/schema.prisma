@@ -1120,6 +1120,12 @@ model Worker {
   extraPayments    ExtraPayment[]
   extraWageChanges ExtraWageChange[]
 
+  // Casual daily wages: the admin marks wages paid up to a date ("paid through").
+  // In the daily-wages report every shift-day on or before this date reads as
+  // PAID, and days after it as unpaid. Null = nothing marked paid yet. Changing
+  // it never alters the attendance itself — it only records what has been paid.
+  wagesPaidThrough String?
+
   @@index([active])
   @@index([name])
   @@index([siteId])

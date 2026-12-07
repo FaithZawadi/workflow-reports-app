@@ -201,8 +201,11 @@ function WagesReport() {
   const [registrars, setRegistrars] = useState([]);
   const [workerId, setWorkerId] = useState("");
   const [workers, setWorkers] = useState([]);
-  const [data, setData] = useState({ rows: [], total: 0, workerDays: 0, totalUnits: 0, totalPending: 0, unset: 0 });
+  const [data, setData] = useState({ rows: [], total: 0, paidTotal: 0, unpaidTotal: 0, workerDays: 0, totalUnits: 0, totalPending: 0, unset: 0, canSetPaid: false });
   const [busy, setBusy] = useState(false);
+  const [paidDate, setPaidDate] = useState(todayStr());
+  const [paidBusy, setPaidBusy] = useState(false);
+  const [paidMsg, setPaidMsg] = useState("");
 
   useEffect(() => { fetch("/api/attendance/registrars").then((r) => (r.ok ? r.json() : { registrars: [] })).then((d) => setRegistrars(d.registrars || [])).catch(() => {}); }, []);
   // Roster for the by-casual filter — scoped to the workers this manager may see.
@@ -218,11 +221,28 @@ function WagesReport() {
       const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) });
       const r = await fetch(`/api/attendance/wages?${qs}`);
       const d = await r.json();
-      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, workerDays: d.workerDays || 0, totalUnits: d.totalUnits || 0, totalPending: d.totalPending || 0, unset: d.unset || 0 });
+      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, paidTotal: d.paidTotal || 0, unpaidTotal: d.unpaidTotal || 0, workerDays: d.workerDays || 0, totalUnits: d.totalUnits || 0, totalPending: d.totalPending || 0, unset: d.unset || 0, canSetPaid: !!d.canSetPaid });
     } catch {}
     setBusy(false);
   }, [from, to, site, registeredBy, workerId]);
   useEffect(() => { load(); }, [load]);
+
+  // Admin: record how far casual wages have been paid (applies to the current
+  // site / casual / personnel filters; no filter = all casual workers in scope).
+  const markPaidThrough = useCallback(async (through) => {
+    setPaidBusy(true); setPaidMsg("");
+    try {
+      const r = await fetch("/api/attendance/wages/paid-through", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ through, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setPaidMsg(d.error || "Could not update."); setPaidBusy(false); return; }
+      setPaidMsg(through ? `Marked paid through ${through} for ${d.updated} worker${d.updated === 1 ? "" : "s"}.` : `Cleared the paid-through date for ${d.updated} worker${d.updated === 1 ? "" : "s"}.`);
+      await load();
+    } catch { setPaidMsg("Network problem — try again."); }
+    setPaidBusy(false);
+  }, [site, registeredBy, workerId, load]);
 
   const csvHref = `/api/attendance/wages?${new URLSearchParams({ ...params(), format: "csv" })}`;
   const pdfHref = `/api/attendance/wages/pdf?${new URLSearchParams(params())}`;
@@ -272,8 +292,22 @@ function WagesReport() {
         <Stat label="Shifts (units)" value={fmtUnits(data.totalUnits)} />
         {data.totalPending > 0 && <Stat label="Pending MD" value={data.totalPending} warn />}
         <Stat label="Total wages" value={money(data.total) || "0"} />
+        <Stat label="Unpaid" value={money(data.unpaidTotal) || "0"} warn />
+        <Stat label="Paid" value={money(data.paidTotal) || "0"} />
         {data.unset > 0 && <Stat label="No rate set" value={data.unset} warn />}
       </div>
+
+      {data.canSetPaid && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10, padding: "8px 10px", background: "#faf7ef", border: "1px solid #efe9db", borderRadius: 8 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: INK }}>Mark casual wages paid through:</span>
+          <input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="input" style={{ padding: 6 }} />
+          <button className="btn" disabled={paidBusy || !paidDate} onClick={() => markPaidThrough(paidDate)} style={{ fontSize: 12.5, padding: "6px 12px", background: PASS, color: "#fff", border: 0 }}>
+            {paidBusy ? "…" : `Apply${site.trim() ? ` · ${site.trim()}` : workerId ? " · this casual" : " · all casuals"}`}
+          </button>
+          <button className="btn" disabled={paidBusy} onClick={() => markPaidThrough(null)} style={{ fontSize: 12.5, padding: "6px 10px" }}>Clear</button>
+          {paidMsg && <span style={{ fontSize: 12, color: INK }}>{paidMsg}</span>}
+        </div>
+      )}
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
         A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. A worker who doesn’t clock out is auto-clocked-out at the 10h mark and credited a full shift; an early clock-out (before the full shift) is held for MD approval. Pay = full shifts × the rate. Workers with no rate set show a dash — set it under <b>Workers</b>.
@@ -304,7 +338,12 @@ function WagesReport() {
                       <td style={{ ...td, color: r.site ? INK : MUTE }}>{r.site || "—"}</td>
                       <td style={{ ...td, textAlign: "center", fontWeight: r.units > 1 ? 800 : 400, color: r.units > 1 ? "#2d6a40" : INK }}>{fmtUnits(r.units)}{r.half ? <span style={{ color: MUTE, fontSize: 11 }}> ({r.full ? `${r.full}+` : ""}½{r.half > 1 ? `×${r.half}` : ""})</span> : ""}{r.pending ? <span title="pending MD approval" style={{ color: "#a86a1a" }}> ⏳{r.pending}</span> : ""}</td>
                       <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", color: r.rate == null ? FAIL : MUTE }}>{r.rate == null ? "—" : money(r.rate)}</td>
-                      <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: r.pay == null ? FAIL : INK }}>{r.pay == null ? "—" : money(r.pay)}</td>
+                      <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 700, color: r.pay == null ? FAIL : INK }}>
+                        {r.pay == null ? "—" : money(r.pay)}
+                        <div style={{ marginTop: 2 }}>
+                          <span style={{ fontSize: 9.5, fontWeight: 800, color: r.paid ? "#2d6a40" : "#a86a1a", background: r.paid ? "#e8f5ec" : "#fdf3e6", borderRadius: 999, padding: "1px 6px" }}>{r.paid ? "Paid" : "Unpaid"}</span>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

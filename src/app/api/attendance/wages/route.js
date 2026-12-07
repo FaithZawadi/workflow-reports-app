@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { canManageAttendance } from "@/lib/roles";
+import { canManageAttendance, rolesOf } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
 import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
 
@@ -52,7 +52,7 @@ export async function GET(req) {
     where,
     orderBy: { at: "asc" },
     take: 20000,
-    select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true } } },
+    select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, wagesPaidThrough: true } } },
   });
 
   // Collect each worker's events, then attribute them to shift-days (one
@@ -64,7 +64,7 @@ export async function GET(req) {
   const evsByWorker = new Map();
   for (const e of events) {
     if (!metaByWorker.has(e.workerId)) {
-      metaByWorker.set(e.workerId, { workerName: e.worker?.name || "—", jobTitle: e.worker?.jobTitle || null, phone: e.worker?.phone || null, rate: e.worker?.dailyWage ?? null });
+      metaByWorker.set(e.workerId, { workerName: e.worker?.name || "—", jobTitle: e.worker?.jobTitle || null, phone: e.worker?.phone || null, rate: e.worker?.dailyWage ?? null, paidThrough: e.worker?.wagesPaidThrough || null });
       evsByWorker.set(e.workerId, []);
     }
     evsByWorker.get(e.workerId).push(e);
@@ -75,6 +75,9 @@ export async function GET(req) {
     for (const [day, evs] of dayMap) {
       if (!inRange(day)) continue;
       const s = shiftsFor(evs);
+      // Paid when the admin has marked this worker's wages paid through a date on
+      // or after this shift-day.
+      const paid = !!meta.paidThrough && day <= meta.paidThrough;
       rows.push({
         date: day,
         workerName: meta.workerName,
@@ -87,25 +90,31 @@ export async function GET(req) {
         pending: s.pending,
         units: s.units, // payable units = full + ½·half
         pay: meta.rate == null ? null : s.units * Number(meta.rate),
+        paid,
       });
     }
   }
   rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
   const total = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
+  const paidTotal = rows.reduce((s, r) => s + (r.paid ? Number(r.pay) || 0 : 0), 0);
+  const unpaidTotal = rows.reduce((s, r) => s + (!r.paid ? Number(r.pay) || 0 : 0), 0);
   const workerDays = rows.length;
   const totalUnits = rows.reduce((s, r) => s + r.units, 0);
   const totalPending = rows.reduce((s, r) => s + r.pending, 0);
   const unset = rows.filter((r) => r.rate == null).length;
+  const canSetPaid = rolesOf(user).includes("ADMIN");
 
   if (csv) {
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Full", "Half", "Pending", "Units", "Rate/shift", "Pay"]];
-    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.full, r.half, r.pending, r.units, r.rate == null ? "" : r.rate, r.pay == null ? "" : r.pay]);
+    const out = [["Date", "Worker", "Phone", "Job title", "Site", "Full", "Half", "Pending", "Units", "Rate/shift", "Pay", "Paid"]];
+    for (const r of rows) out.push([r.date, r.workerName, r.phone || "", r.jobTitle || "", r.site || "", r.full, r.half, r.pending, r.units, r.rate == null ? "" : r.rate, r.pay == null ? "" : r.pay, r.paid ? "Yes" : "No"]);
     out.push([]);
-    out.push(["", "", "", "", "", "", "", "Worker-days", workerDays, "", ""]);
-    out.push(["", "", "", "", "", "", "", "Pending", totalPending, "", ""]);
-    out.push(["", "", "", "", "", "", "", "Total units", totalUnits, "", ""]);
-    out.push(["", "", "", "", "", "", "", "Total pay", "", "", total]);
+    out.push(["", "", "", "", "", "", "", "Worker-days", workerDays, "", "", ""]);
+    out.push(["", "", "", "", "", "", "", "Pending", totalPending, "", "", ""]);
+    out.push(["", "", "", "", "", "", "", "Total units", totalUnits, "", "", ""]);
+    out.push(["", "", "", "", "", "", "", "Total pay", "", "", total, ""]);
+    out.push(["", "", "", "", "", "", "", "Paid", "", "", paidTotal, ""]);
+    out.push(["", "", "", "", "", "", "", "Unpaid", "", "", unpaidTotal, ""]);
     const body = out.map((r) => r.map(esc).join(",")).join("\n");
     return new Response(body, {
       status: 200,
@@ -117,5 +126,5 @@ export async function GET(req) {
     });
   }
 
-  return Response.json({ rows, total, workerDays, totalUnits, totalPending, unset });
+  return Response.json({ rows, total, paidTotal, unpaidTotal, workerDays, totalUnits, totalPending, unset, canSetPaid });
 }
