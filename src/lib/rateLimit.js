@@ -32,6 +32,22 @@ export function hit(key, { limit = 5, windowMs = 15 * 60 * 1000 } = {}) {
   }
 }
 
+// Check a key WITHOUT counting against it — "would the next attempt be blocked?".
+// Use this before verifying credentials so that only genuine FAILURES (recorded
+// with hit() afterwards) consume the budget; a successful or not-yet-made attempt
+// never does. Returns { ok: true } or { ok: false, retryAfter }.
+export function peek(key, { limit = 5 } = {}) {
+  try {
+    const now = Date.now();
+    const b = buckets.get(key);
+    if (!b || b.resetAt <= now) return { ok: true };
+    if (b.count >= limit) return { ok: false, retryAfter: Math.max(1, Math.ceil((b.resetAt - now) / 1000)) };
+    return { ok: true };
+  } catch {
+    return { ok: true };
+  }
+}
+
 // Clear the counters for a key (call on a successful login so a legitimate user
 // isn't penalised for earlier typos).
 export function reset(key) {

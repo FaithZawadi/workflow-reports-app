@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { verifyPassword, startSession } from "@/lib/auth";
-import { hit, reset, clientIp } from "@/lib/rateLimit";
+import { hit, peek, reset, clientIp } from "@/lib/rateLimit";
 import { recordAudit } from "@/lib/audit";
 
 export async function POST(req) {
@@ -17,10 +17,17 @@ export async function POST(req) {
     return Response.json({ error: "Enter your email and password." }, { status: 400 });
   }
 
-  // Throttle brute-force: 20 tries / 15 min per IP, 5 per account.
+  // Throttle brute-force, counting only FAILED attempts so a successful sign-in
+  // never consumes the budget. This matters when many staff share one public IP
+  // (an office behind NAT, or a proxy that doesn't forward the real client IP):
+  // only wrong passwords count, so a burst of legitimate logins can't lock the
+  // whole office out. Limits: 100 failures / 15 min per IP, 5 per account.
+  const IP_LIMIT = 100, ACCT_LIMIT = 5;
   const ip = clientIp(req);
-  const ipGate = hit(`login:ip:${ip}`, { limit: 20 });
-  const acctGate = hit(`login:acct:${email}`, { limit: 5 });
+  const ipKey = `login:ip:${ip}`;
+  const acctKey = `login:acct:${email}`;
+  const ipGate = peek(ipKey, { limit: IP_LIMIT });
+  const acctGate = peek(acctKey, { limit: ACCT_LIMIT });
   if (!ipGate.ok || !acctGate.ok) {
     return Response.json(
       { error: "Too many attempts. Please wait a few minutes and try again." },
@@ -30,6 +37,8 @@ export async function POST(req) {
 
   const user = await prisma.user.findUnique({ where: { email }, include: { client: true } });
   if (!user || !user.active) {
+    hit(ipKey, { limit: IP_LIMIT });
+    hit(acctKey, { limit: ACCT_LIMIT });
     await recordAudit({
       actor: { name: email }, action: "LOGIN_FAILED", entity: "AUTH", entityId: null,
       summary: `Failed sign-in for ${email}${ip ? ` from ${ip}` : ""} — ${user ? "account is deactivated" : "no such account"}`,
@@ -39,6 +48,8 @@ export async function POST(req) {
 
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
+    hit(ipKey, { limit: IP_LIMIT });
+    hit(acctKey, { limit: ACCT_LIMIT });
     await recordAudit({
       actor: { sub: user.id, name: user.name, role: user.role }, action: "LOGIN_FAILED", entity: "AUTH", entityId: user.id,
       summary: `Failed sign-in for ${user.name} <${email}>${ip ? ` from ${ip}` : ""} — wrong password`,
@@ -47,7 +58,7 @@ export async function POST(req) {
   }
 
   // Successful login — clear this account's counter.
-  reset(`login:acct:${email}`);
+  reset(acctKey);
   await recordAudit({
     actor: { sub: user.id, name: user.name, role: user.role }, action: "LOGIN", entity: "AUTH", entityId: user.id,
     summary: `${user.name} <${user.email}> signed in${ip ? ` from ${ip}` : ""}`,
