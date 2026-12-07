@@ -55,8 +55,11 @@ export async function descriptorFromDataUrl(dataUrl) {
   try {
     const faceapi = await ensureFace();
     const img = await loadImage(dataUrl);
+    // inputSize 416 (up from 320) detects and aligns the face more accurately,
+    // which yields a cleaner, more discriminative 128-d descriptor — fewer false
+    // mismatches and fewer false matches at clock-in.
     const det = await faceapi
-      .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+      .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
       .withFaceLandmarks()
       .withFaceDescriptor();
     return det ? Array.from(det.descriptor) : null;
@@ -81,7 +84,7 @@ export async function assessFace(dataUrl) {
   try {
     const img = await loadImage(dataUrl);
     const dets = await faceapi
-      .detectAllFaces(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
+      .detectAllFaces(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
       .withFaceLandmarks()
       .withFaceDescriptors();
     if (!dets || dets.length === 0) return { ok: false, message: "No face detected — look straight at the camera in good light." };
@@ -119,5 +122,26 @@ export function faceDistance(a, b) {
   return Math.sqrt(sum);
 }
 
-// Typical 1:1 verification threshold for face-api descriptors.
+// 1:1 verification threshold for face-api descriptors (Euclidean distance; lower
+// = more similar). 0.5 is stricter than face-api's 0.6 "same person" default, to
+// keep impostors off the payroll; combined with best-of-several-frames matching
+// below it stays accurate without over-rejecting genuine workers.
 export const MATCH_THRESHOLD = 0.5;
+
+// Match a reference descriptor against the faces found across SEVERAL captured
+// frames and return the closest (smallest-distance) one. Sampling a few frames
+// instead of relying on a single shot avoids a lone blurry, averted or
+// badly-lit frame producing a false mismatch — the match is only as strict as
+// the worker's best frame in the burst. Returns { distance, descriptor } or null
+// when no frame yielded a usable face.
+export async function bestMatch(refDescriptor, dataUrls) {
+  let best = null;
+  for (const url of dataUrls) {
+    if (!url) continue;
+    const desc = await descriptorFromDataUrl(url).catch(() => null);
+    if (!desc) continue;
+    const dist = faceDistance(desc, refDescriptor);
+    if (best === null || dist < best.distance) best = { distance: dist, descriptor: desc };
+  }
+  return best;
+}

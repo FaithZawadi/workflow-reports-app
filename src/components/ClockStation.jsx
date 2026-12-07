@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { ensureFace, descriptorFromDataUrl, assessFace, faceDistance, MATCH_THRESHOLD } from "@/lib/faceClient";
+import { ensureFace, descriptorFromDataUrl, assessFace, faceDistance, bestMatch, MATCH_THRESHOLD } from "@/lib/faceClient";
 import { queuePunch, flushQueue, queuedCount } from "@/lib/clockQueue";
 
 const GOLD = "#F5A800";
@@ -12,7 +12,10 @@ const FAIL = "#B03A2E";
 // store per punch). Returns "" if the video isn't ready.
 function grabFrame(video) {
   if (!video || !video.videoWidth) return "";
-  const maxW = 420;
+  // 640px (up from 420) keeps more facial detail so the face match is computed
+  // from a sharper image — more accurate verification — while staying well under
+  // the server's per-selfie size limit.
+  const maxW = 640;
   const scale = Math.min(1, maxW / video.videoWidth);
   const w = Math.round(video.videoWidth * scale);
   const h = Math.round(video.videoHeight * scale);
@@ -21,19 +24,24 @@ function grabFrame(video) {
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   ctx.drawImage(video, 0, 0, w, h);
-  return canvas.toDataURL("image/jpeg", 0.7);
+  return canvas.toDataURL("image/jpeg", 0.82);
 }
 
-// Best-effort location — never blocks a punch for more than ~4s.
+// Get a GPS fix for the punch. Location is MANDATORY, so this resolves to
+// { lat, lng } on success or null on failure (denied, unavailable, or timed
+// out) — the caller refuses the punch when it's null. Uses high accuracy and a
+// longer window since a real fix is required; GPS works offline, so a no-signal
+// site still gets a location.
 function getLocation() {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve({});
-    const done = (v) => resolve(v);
-    const t = setTimeout(() => done({}), 4000);
+    if (!navigator.geolocation) return resolve(null);
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+    const t = setTimeout(() => done(null), 12000);
     navigator.geolocation.getCurrentPosition(
       (p) => { clearTimeout(t); done({ lat: p.coords.latitude, lng: p.coords.longitude }); },
-      () => { clearTimeout(t); done({}); },
-      { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
+      () => { clearTimeout(t); done(null); },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
     );
   });
 }
@@ -147,21 +155,41 @@ export default function ClockStation({ manager }) {
     let faceResult = "SKIPPED";
     if (faceState === "ready" && Array.isArray(w.faceDescriptor) && w.faceDescriptor.length > 0 && selfie) {
       try {
-        const desc = await descriptorFromDataUrl(selfie);
-        if (desc) {
-          const dist = faceDistance(desc, w.faceDescriptor);
+        const first = await descriptorFromDataUrl(selfie);
+        if (!first) {
+          faceResult = "NOFACE";
+          matched = false;
+        } else {
+          let dist = faceDistance(first, w.faceDescriptor);
+          // If the first frame isn't already a clear match, sample a couple more
+          // frames and keep the closest — so one blurry/averted frame doesn't
+          // wrongly reject a genuine worker. Clear matches stay instant.
+          if (dist > 0.42) {
+            const extra = [];
+            for (let k = 0; k < 2; k++) {
+              await new Promise((r) => setTimeout(r, 110));
+              const f = grabFrame(videoRef.current);
+              if (f) extra.push(f);
+            }
+            const best = await bestMatch(w.faceDescriptor, extra);
+            if (best && best.distance < dist) dist = best.distance;
+          }
           matchScore = Math.round(dist * 1000) / 1000;
           matched = dist <= MATCH_THRESHOLD;
           faceResult = matched ? "MATCH" : "MISMATCH";
-        } else {
-          faceResult = "NOFACE";
-          matched = false;
         }
       } catch { faceResult = "SKIPPED"; }
     }
 
+    // Location is mandatory — refuse the punch if we can't get a GPS fix.
     const loc = await getLocation();
-    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, faceResult, site: site || undefined, ...loc };
+    if (!loc) {
+      bumpLocal(w.id, w.lastType || null, w.lastAt || null); // undo the optimistic toggle
+      flash(`${w.name}: location is required to clock — turn on location/GPS and allow access, then try again.`, false);
+      setBusyId(null);
+      return;
+    }
+    const payload = { workerId: w.id, type, at, selfie: selfie || undefined, matched, matchScore, faceResult, site: site || undefined, lat: loc.lat, lng: loc.lng };
     const tag = matched === false ? " · face unverified" : "";
     const hhmm = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 
@@ -391,7 +419,7 @@ function CaptureModal({ facing: initialFacing = "environment", title, hint, face
   const grab = () => {
     const v = vref.current;
     if (!v || !v.videoWidth) return setErr("Camera not ready yet — hold on a second.");
-    const maxW = faceCheck ? 480 : 1280;
+    const maxW = faceCheck ? 640 : 1280; // sharper reference face → more accurate matching
     const scale = Math.min(1, maxW / v.videoWidth);
     const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
     const c = document.createElement("canvas"); c.width = w; c.height = h;

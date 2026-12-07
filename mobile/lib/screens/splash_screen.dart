@@ -137,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       opacity: textT,
                       child: Transform.translate(
                         offset: Offset(0, (1 - textT) * 18),
-                        child: Column(children: const [
+                        child: const Column(children: [
                           Text.rich(
                             TextSpan(children: [
                               TextSpan(text: 'QALIBRATED ', style: TextStyle(color: Colors.white)),

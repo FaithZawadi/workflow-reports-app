@@ -58,6 +58,10 @@ export async function POST(req) {
   if (selfie && selfie.length > MAX_IMG) return Response.json({ error: "The selfie is too large." }, { status: 413 });
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
 
+  // Location is MANDATORY for every punch — a clock-in/out must carry a GPS fix.
+  const lat = num(body.lat), lng = num(body.lng);
+  if (lat == null || lng == null) return Response.json({ error: "Location is required to clock. Turn on location/GPS and try again." }, { status: 400 });
+
   // Offline punches are queued on the device and synced later, so honour an
   // explicit punch time (`at`) when it's sane: not in the future, not older than
   // 30 days. Otherwise stamp it now.
@@ -168,8 +172,8 @@ export async function POST(req) {
       workerId: worker.id,
       type,
       ...(at ? { at } : {}),
-      lat: num(body.lat),
-      lng: num(body.lng),
+      lat,
+      lng,
       selfie,
       matchScore: num(body.matchScore),
       matched: typeof body.matched === "boolean" ? body.matched : null,

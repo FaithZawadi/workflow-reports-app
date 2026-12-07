@@ -51,17 +51,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A241C), kCoal]),
                 borderRadius: BorderRadius.only(bottomLeft: Radius.circular(34), bottomRight: Radius.circular(34)),
               ),
-              child: Stack(fit: StackFit.expand, children: [
-                const Starfield(stars: 55),
+              child: const Stack(fit: StackFit.expand, children: [
+                Starfield(stars: 55),
                 SafeArea(
                   bottom: false,
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const FloatingBadge(size: 58, thruster: false),
-                        const SizedBox(height: 14),
-                        const Text.rich(
+                        FloatingBadge(size: 58, thruster: false),
+                        SizedBox(height: 14),
+                        Text.rich(
                           TextSpan(children: [
                             TextSpan(text: 'QALIBRATED ', style: TextStyle(color: Colors.white)),
                             TextSpan(text: 'SYSTEMS', style: TextStyle(color: kGold)),
