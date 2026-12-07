@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
 import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
+import { closeStaleOpenShifts } from "@/lib/attendanceAutoClose";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,6 +49,11 @@ export async function GET(req) {
   } catch (res) {
     return res;
   }
+
+  // Backstop: close any shift still open past the 10h window so the board, the
+  // "in now" count and the logs are current even if no cron is wired up. Best-
+  // effort — a failure here must not block the report.
+  await closeStaleOpenShifts(prisma).catch(() => {});
 
   const sp = new URL(req.url).searchParams;
   const period = ["day", "week", "month"].includes(sp.get("period")) ? sp.get("period") : "day";

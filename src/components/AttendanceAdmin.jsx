@@ -73,14 +73,14 @@ function Approvals({ onChange }) {
   };
 
   const td = { fontSize: 13, padding: "9px 8px", borderBottom: "1px solid #f0ebe0", verticalAlign: "middle" };
-  const reasonLabel = (x) => x.reason === "DOUBLE" ? "Double shift (2nd shift in a day)" : x.reason === "SHORT" ? "Short shift (clocked out in first 2h)" : x.reason === "FACE" ? "Face didn’t match the registered worker" : "Review";
+  const reasonLabel = (x) => x.reason === "DOUBLE" ? "Double shift (more than one shift within 24h)" : x.reason === "SHORT" ? "Early clock-out (left before the full 8h shift)" : x.reason === "FACE" ? "Face didn’t match the registered worker" : "Review";
   const reasonColor = (x) => x.reason === "DOUBLE" ? "#6b4ea0" : x.reason === "FACE" ? "#b03a2e" : "#a86a1a";
   const when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Africa/Nairobi", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const faceImg = { width: 60, height: 60, borderRadius: 8, objectFit: "cover", border: "1px solid #e6dcc4" };
 
   return (
     <div style={{ marginTop: 12 }}>
-      <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Entries needing your approval before they count toward pay: a <b>face that didn’t match</b> the registered worker, a shift where the worker clocked out within the first quarter (2h), and any second/double shift in a day. <b>Approve</b> to count it, <b>Reject</b> to discard it.</p>
+      <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>Entries needing your approval before they count toward pay: a <b>face that didn’t match</b> the registered worker, an <b>early clock-out</b> (the worker left before the full 8h shift), and any <b>double shift</b> (more than one shift within 24h of the first clocking). <b>Approve</b> to count it as a full shift, <b>Reject</b> to discard it.</p>
       {rows.length === 0 && !busy && <div style={{ fontSize: 13, padding: 14, textAlign: "center", color: MUTE, background: "#f7f4ec", borderRadius: 10 }}>✓ Nothing waiting for approval.</div>}
       {rows.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", border: "1px solid #ecd9b0", background: "#fffdf7", borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
@@ -275,7 +275,7 @@ function WagesReport() {
       </div>
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
-        A shift is 10 hours from clock-in; extra clock in/outs within that window are the same shift. A new shift starts only when a worker clocks in more than 10 hours after the shift began (e.g. a night shift). Pay = shifts worked × the rate, so two shifts in a day pays twice. Workers with no rate set show a dash — set it under <b>Workers</b>.
+        A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. A worker who doesn’t clock out is auto-clocked-out at the 10h mark and credited a full shift; an early clock-out (before the full shift) is held for MD approval. Pay = full shifts × the rate. Workers with no rate set show a dash — set it under <b>Workers</b>.
       </p>
 
       {data.rows.length === 0 && !busy && <div className="muted" style={{ fontSize: 13, padding: 12 }}>No attendance in this range.</div>}
@@ -453,7 +453,7 @@ function ClockingReport() {
         </div>
       )}
       {busy && <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>Loading…</div>}
-      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Units = payable shifts: a full shift = 1, a half = ½. Reaching the halfway point (≈4h from clock-in) earns a full shift; clocking out between the first quarter (2h) and half earns a half shift. A clock-out within the first quarter, and any second/double shift in a day, are held for Managing Director approval (⏳) and don’t count until approved. A worker who doesn’t clock out is auto-closed 10h after clock-in. “Est. pay” = units × the worker’s rate.</p>
+      <p className="muted" style={{ fontSize: 11.5, marginTop: 8 }}>Full shifts only — a full shift = 1, there are no half shifts. Working the full 8h day (within the 10h window) earns a full shift; a worker who doesn’t clock out is auto-clocked-out at the 10h mark and credited a full shift. An early clock-out (before the full shift), and any double shift (more than one shift within 24h of the first clocking), are held for Managing Director approval (⏳) and don’t count until approved. “Est. pay” = full shifts × the worker’s rate.</p>
     </div>
   );
 }

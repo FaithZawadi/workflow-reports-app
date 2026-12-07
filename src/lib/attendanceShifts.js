@@ -5,23 +5,22 @@
 // mini re-clocks). A new shift begins only when a worker clocks in MORE than 10
 // hours after the current shift started (a day shift and then a night shift).
 //
-// How much a shift is worth depends on when the worker FINALLY clocks out,
-// measured from when they clocked in (shifts can start late, so there is no
-// fixed schedule — the clock-in is the start):
-//   • clock out within the first quarter (2h)  -> too short: held for Managing
-//     Director approval. Counts as nothing until approved (approve = half shift,
-//     reject = discarded).
-//   • clock out before the halfway point (2h–4h) -> HALF shift (½ rate).
-//   • reach the halfway point or later (≥ 4h)     -> FULL shift (full rate),
-//     even if they clock out before the full 8–10h ("a shift is a shift if not
-//     interrupted before half").
-// Step-outs that return are not interruptions — only the final clock-out
-// decides the tier. A worker who never clocks out is auto-closed 10h after
-// clock-in and credited a full shift.
+// A full shift is an 8-hour day, and the system credits FULL SHIFTS ONLY — there
+// are NO half shifts. A shift runs in a 10-hour window from clock-in; the extra
+// 2 hours beyond the 8-hour day is slack that covers workers who clock in late.
+//
+// Value, by when the worker FINALLY clocks out (measured from the clock-in):
+//   • work the full day — 7h30 or more (≈ 8h), OR never clock out (the system
+//     auto-clocks them out at the 10h mark) -> FULL shift (1). The 30-minute
+//     grace means leaving a few minutes early from a full day still earns it.
+//   • clock out EARLY — before 7h30 -> held for Managing Director approval.
+//     Approve = full shift, reject = discarded. Nothing partial is ever paid.
+// Step-outs that return are not interruptions — only the final clock-out decides.
+// A second (double) shift in a day, and a failed face check, are likewise held
+// for Managing Director approval.
 
-export const SHIFT_WINDOW_MIN = 10 * 60; // 600: a new shift needs a clock-in >10h after the last shift start
-export const QUARTER_MIN = 2 * 60;       // 120: clock out within this → Managing Director approval
-export const HALF_MIN = 4 * 60;          // 240: reach this → full shift; between QUARTER and HALF → half shift
+export const SHIFT_WINDOW_MIN = 10 * 60;  // 600: the shift window & the 10h auto-clock-out point; a new shift needs a clock-in >10h after the last shift start
+export const FULL_MIN = 7 * 60 + 30;      // 450: work this long (≈ the full 8h day, with 30-min grace) → full shift; clock out earlier → held for MD approval
 
 // A day shift starts during the day, a night shift at night. The shift is set by
 // the clock-in TIME (Africa/Nairobi), never chosen by hand: a clock-in from
@@ -29,11 +28,11 @@ export const HALF_MIN = 4 * 60;          // 240: reach this → full shift; betw
 export const DAY_START_HOUR = 5;
 export const NIGHT_START_HOUR = 17;
 
-// The new shift rules — half/full tiers and Managing Director approval for short
-// & double shifts — take effect on this date (Africa/Nairobi). Shifts clocked
-// BEFORE it keep the old behaviour: each shift worked counts as one full shift,
-// with no half-shifts and no approval holds, so already-recorded attendance is
-// not re-valued retroactively.
+// The new shift rules — the full-day requirement and Managing Director approval
+// for early, short & double shifts — take effect on this date (Africa/Nairobi).
+// Shifts clocked BEFORE it keep the old behaviour: each shift worked counts as
+// one full shift, with no approval holds, so already-recorded attendance is not
+// re-valued retroactively.
 export const SHIFT_RULES_START = "2026-12-02";
 const nairobiDate = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date(ms));
 export function shiftLabelForTime(at) {
@@ -76,7 +75,7 @@ export function groupByShiftDay(events, { windowMin = SHIFT_WINDOW_MIN } = {}) {
 
 // Group a worker's events (normally one day) into shift windows and value each
 // one. Returns shift tallies, payable units, per-shift detail and worked minutes.
-export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = QUARTER_MIN, halfMin = HALF_MIN, rulesStart = SHIFT_RULES_START } = {}) {
+export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, fullMin = FULL_MIN, rulesStart = SHIFT_RULES_START } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
   const wMs = windowMin * 60000;
 
@@ -117,7 +116,17 @@ export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = Q
   let full = 0, half = 0, pending = 0, units = 0;
   const details = [];
   windows.forEach((w, i) => {
-    const label = w.shift || (i === 0 ? "DAY" : "NIGHT");
+    // How long until the final clock-out, from the clock-in.
+    let endMs, winOpen = false;
+    if (w.lastType === "OUT") endMs = w.lastOutMs;
+    else { winOpen = true; endMs = Math.min(w.startMs + wMs, Date.now()); } // still clocked in
+    // Day/Night: the stored label, else by position. A shift that crosses midnight
+    // — it ends on a LATER Nairobi day than it began — is always a NIGHT shift,
+    // even when the clock-in fell in the afternoon (which the clock-in-time rule
+    // would otherwise read as Day). Matches "starts in the afternoon, ends the
+    // next morning = night shift".
+    let label = w.shift || (i === 0 ? "DAY" : "NIGHT");
+    if (endMs != null && nairobiDate(endMs) > nairobiDate(w.startMs)) label = "NIGHT";
     // Before the rules start date, every shift worked is one full shift (old
     // behaviour) — no half-shifts, no approval holds — so historical attendance
     // reads exactly as it was recorded.
@@ -126,36 +135,28 @@ export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, quarterMin = Q
       details.push({ label, tier: "full", units: 1, open: false, reason: null });
       return;
     }
-    // How long until the final clock-out, from the clock-in.
-    let endMs, winOpen = false;
-    if (w.lastType === "OUT") endMs = w.lastOutMs;
-    else { winOpen = true; endMs = Math.min(w.startMs + wMs, Date.now()); } // still clocked in
     const dur = (endMs - w.startMs) / 60000;
-    const durTier = dur >= halfMin ? "full" : (dur >= quarterMin ? "half" : (winOpen ? "inprogress" : "half"));
+    const workedFull = dur >= fullMin; // ≈ 8h (with grace), or the 10h auto-close
 
+    // FULL SHIFTS ONLY — no half shifts. A completed shift (worked the full day,
+    // or auto-closed at 10h) is a full shift. An early clock-out is held for MD
+    // approval; approved = full shift, rejected = nothing.
     let tier, u = 0;
     if (w.approvalStatus === "PENDING") { tier = "pending"; pending += 1; }
     else if (w.approvalStatus === "REJECTED") { tier = "rejected"; }
-    else if (w.approvalStatus === "APPROVED") {
-      // Approved — value it like a normal shift by its worked length (so an
-      // approved double shift worked in full pays a full shift; a short one half).
-      tier = durTier === "full" ? "full" : "half";
-      if (tier === "full") { full += 1; u = 1; } else { half += 1; u = 0.5; }
-    } else {
-      tier = durTier;
-      if (tier === "full") { full += 1; u = 1; }
-      else if (tier === "half") { half += 1; u = 0.5; }
-      // "inprogress" → u stays 0
-    }
+    else if (w.approvalStatus === "APPROVED") { tier = "full"; full += 1; u = 1; }
+    else if (workedFull) { tier = "full"; full += 1; u = 1; }
+    else if (winOpen) { tier = "inprogress"; }      // still clocked in, not yet a full day
+    else { tier = "pending"; pending += 1; }        // clocked out early, not yet flagged → held for MD approval
     units += u;
     details.push({ label, tier, units: u, open: winOpen, reason: w.approvalReason || null });
   });
 
   return {
     full, half, pending,
-    units,                                   // payable units = full + ½·half
-    shifts: full,                            // "shifts" (full shifts) — halves are counted separately
-    labels: details.filter((d) => d.tier === "full" || d.tier === "half").map((d) => d.label),
+    units,                                   // payable units = full shifts (no halves)
+    shifts: full,                            // full shifts
+    labels: details.filter((d) => d.tier === "full").map((d) => d.label),
     details,
     minutes: Math.max(0, Math.round(minutes)),
     firstIn, lastOut, open, autoOut,

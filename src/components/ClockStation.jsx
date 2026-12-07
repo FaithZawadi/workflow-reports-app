@@ -191,7 +191,7 @@ export default function ClockStation({ manager }) {
         // whole worker list on every punch (that's the slow part on a big roster).
         bumpLocal(w.id, d.type || type, at);
         if (d.pendingApproval) {
-          const why = d.approvalReason === "DOUBLE" ? "double shift" : d.approvalReason === "SHORT" ? "short shift" : d.approvalReason === "FACE" ? "face not verified" : "review";
+          const why = d.approvalReason === "DOUBLE" ? "double shift" : d.approvalReason === "SHORT" ? "left before full shift" : d.approvalReason === "FACE" ? "face not verified" : "review";
           flash(`${w.name} clocked ${d.type || type} · ${hhmm} — ⏳ sent for MD approval (${why})`, true);
         } else {
           flash(`${w.name} clocked ${d.type || type} · ${hhmm}${tag}`, true);
