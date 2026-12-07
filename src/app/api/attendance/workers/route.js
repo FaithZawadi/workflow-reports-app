@@ -37,6 +37,9 @@ export async function GET(req) {
   }
   const sp = new URL(req.url).searchParams;
   const all = sp.get("all") === "1";
+  // Optional kind filter: EXTRA (set-wage helpers) or CASUAL (hour/shift based).
+  const kindParam = sp.get("kind");
+  const kindWhere = kindParam === "EXTRA" || kindParam === "CASUAL" ? { kind: kindParam } : {};
   // Each manager sees only the workers they registered; admins see all (and may
   // narrow to one registrar with ?registeredBy=).
   const scope = workerWhere(user, sp.get("registeredBy") || undefined);
@@ -45,13 +48,14 @@ export async function GET(req) {
   // the kiosk reloads often) crawl. They are loaded on demand from
   // GET /api/attendance/workers/[id] when a manager opens a worker's details.
   const workers = await prisma.worker.findMany({
-    where: { ...(all ? {} : { active: true }), ...scope },
+    where: { ...(all ? {} : { active: true }), ...kindWhere, ...scope },
     orderBy: { name: "asc" },
     select: {
       id: true, name: true, phone: true, jobTitle: true, idNumber: true,
       gender: true, address: true, nextOfKin: true, nextOfKinPhone: true,
       dailyWage: true, photo: true, faceDescriptor: true,
       siteId: true, siteName: true, active: true, registeredByName: true, createdAt: true,
+      kind: true, extraReason: true, extraWage: true, extraTiming: true,
       clockEvents: { orderBy: { at: "desc" }, take: 1, select: { type: true, at: true } },
     },
   });
@@ -72,6 +76,10 @@ export async function GET(req) {
     active: w.active,
     registeredByName: w.registeredByName,
     createdAt: w.createdAt,
+    kind: w.kind || "CASUAL",
+    extraReason: w.extraReason,
+    extraWage: w.extraWage,
+    extraTiming: w.extraTiming,
     hasFace: Array.isArray(w.faceDescriptor) && w.faceDescriptor.length > 0,
     faceDescriptor: Array.isArray(w.faceDescriptor) ? w.faceDescriptor : [],
     lastType: w.clockEvents[0]?.type || null,
@@ -167,6 +175,21 @@ export async function POST(req) {
     siteName = site.name;
   }
 
+  // Extra worker: paid a set wage for the job, not by hours. Requires a reason, a
+  // wage and a payment timing. The initial wage needs no approval (only later
+  // CHANGES do).
+  const EXTRA_TIMINGS = ["IMMEDIATE", "WEEKLY", "MONTHLY", "END_OF_JOB"];
+  const kind = body.kind === "EXTRA" ? "EXTRA" : "CASUAL";
+  let extraReason = null, extraWage = null, extraTiming = null;
+  if (kind === "EXTRA") {
+    extraReason = clean(body.extraReason, 200);
+    if (!extraReason) return Response.json({ error: "Give a reason for registering this extra worker (e.g. offloading sand)." }, { status: 400 });
+    extraWage = money(body.extraWage);
+    if (extraWage == null || extraWage <= 0) return Response.json({ error: "Set the wage for this extra worker." }, { status: 400 });
+    extraTiming = EXTRA_TIMINGS.includes(body.extraTiming) ? body.extraTiming : null;
+    if (!extraTiming) return Response.json({ error: "Choose when this extra worker is paid (Immediate, Weekly, Monthly or End of job)." }, { status: 400 });
+  }
+
   const worker = await prisma.worker.create({
     data: {
       name,
@@ -184,6 +207,10 @@ export async function POST(req) {
       faceDescriptor: descriptor,
       siteId,
       siteName,
+      kind,
+      extraReason,
+      extraWage,
+      extraTiming,
       registeredById: user.sub || null,
       registeredByName: user.name || null,
     },

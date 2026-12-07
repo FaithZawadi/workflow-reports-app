@@ -476,6 +476,11 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
   const [nextOfKinPhone, setNextOfKinPhone] = useState(draft0.nextOfKinPhone || "");
   const [photo, setPhoto] = useState(draft0.photo || "");
   const [siteId, setSiteId] = useState(draft0.siteId || "");
+  // Extra worker: paid a set wage for the job, not by hours.
+  const [isExtra, setIsExtra] = useState(!!draft0.isExtra);
+  const [extraReason, setExtraReason] = useState(draft0.extraReason || "");
+  const [extraWage, setExtraWage] = useState(draft0.extraWage || "");
+  const [extraTiming, setExtraTiming] = useState(draft0.extraTiming || "");
   const [sites, setSites] = useState([]);
   const [newSite, setNewSite] = useState(false);
   const [newSiteName, setNewSiteName] = useState("");
@@ -493,7 +498,7 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
   // Auto-save a draft so a half-filled registration survives closing the sheet
   // or a reload. Images are large, so fall back to a text-only draft on quota.
   useEffect(() => {
-    const d = { name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, siteId };
+    const d = { name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, siteId, isExtra, extraReason, extraWage, extraTiming };
     const hasAny = Object.values(d).some((v) => v);
     try {
       if (!hasAny) { localStorage.removeItem(DRAFT_KEY); setSavedDraft(false); return; }
@@ -502,13 +507,14 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
       try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, idPhoto: "", idPhotoBack: "", photo: "" })); } catch {}
     }
     setSavedDraft(hasAny);
-  }, [name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, siteId]);
+  }, [name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, siteId, isExtra, extraReason, extraWage, extraTiming]);
 
   const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
   const discardDraft = () => {
     clearDraft();
     setName(""); setIdNumber(""); setIdPhoto(""); setIdPhotoBack(""); setPhone(""); setJobTitle(""); setDailyWage("");
     setGender(""); setAddress(""); setNextOfKin(""); setNextOfKinPhone(""); setPhoto(""); setSiteId("");
+    setIsExtra(false); setExtraReason(""); setExtraWage(""); setExtraTiming("");
     setCapturedDesc(null); setErr(""); setSavedDraft(false);
   };
 
@@ -545,6 +551,11 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
     if (!photo) return setErr("Take the worker's face photo — a face is required to register.");
     if (!idPhoto) return setErr("Take a photo of the FRONT of the worker's ID.");
     if (!idPhotoBack) return setErr("Take a photo of the BACK of the worker's ID.");
+    if (isExtra) {
+      if (!extraReason.trim()) return setErr("Give a reason for this extra worker (e.g. offloading sand).");
+      if (!(Number(extraWage) > 0)) return setErr("Set the wage for this extra worker.");
+      if (!extraTiming) return setErr("Choose when this extra worker is paid.");
+    }
     setBusy(true); setErr("");
     // A face descriptor is required so the worker can be verified at clock-in AND
     // so the server can reject registering the same person twice. Reuse the one
@@ -561,7 +572,7 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
     try {
       const r = await fetch("/api/attendance/workers", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, faceDescriptor, siteId: siteId || undefined, allowFaceDuplicate }),
+        body: JSON.stringify({ name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, faceDescriptor, siteId: siteId || undefined, allowFaceDuplicate, kind: isExtra ? "EXTRA" : "CASUAL", extraReason: isExtra ? extraReason : undefined, extraWage: isExtra ? extraWage : undefined, extraTiming: isExtra ? extraTiming : undefined }),
       });
       const d2 = await r.json();
       if (!r.ok) {
@@ -603,6 +614,29 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
         <Field label="Full name" value={name} onChange={setName} placeholder="e.g. John Mwangi" />
         <Field label="ID number" value={idNumber} onChange={setIdNumber} placeholder="National ID / passport no." />
 
+        {/* Extra worker — paid a set wage for the job, not by hours */}
+        <label style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 10px", padding: "10px 12px", borderRadius: 10, border: `1px solid ${isExtra ? GOLD : "#3a342c"}`, background: isExtra ? "#241f14" : "#211d18", cursor: "pointer" }}>
+          <input type="checkbox" checked={isExtra} onChange={(e) => setIsExtra(e.target.checked)} style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <span style={{ fontSize: 13 }}><b>Extra worker</b> — paid a set wage for the job, not by hours</span>
+        </label>
+        {isExtra && (
+          <div style={{ padding: 10, borderRadius: 10, border: "1px solid #3a342c", background: "#201c17", marginBottom: 10, display: "grid", gap: 8 }}>
+            <Field label="Reason for registration" value={extraReason} onChange={setExtraReason} placeholder="e.g. Offloading sand" />
+            <Field label="Wage (for the job)" value={extraWage} onChange={setExtraWage} placeholder="e.g. 1000" type="number" inputMode="decimal" />
+            <label style={{ display: "block" }}>
+              <span style={{ fontSize: 11.5, color: "#c9c1b0", fontWeight: 700 }}>When are they paid?</span>
+              <select value={extraTiming} onChange={(e) => setExtraTiming(e.target.value)} style={{ width: "100%", marginTop: 3, padding: "11px 12px", borderRadius: 10, border: "1px solid #3a342c", background: "#211d18", color: "#fff", fontSize: 15 }}>
+                <option value="">— Choose —</option>
+                <option value="IMMEDIATE">Immediately after work</option>
+                <option value="WEEKLY">Weekly</option>
+                <option value="MONTHLY">Monthly</option>
+                <option value="END_OF_JOB">End of job</option>
+              </select>
+            </label>
+            <p style={{ fontSize: 11, color: "#9a9284", margin: 0 }}>Changing this wage later needs the Overall Project Manager’s approval. Each day they clock in earns this wage.</p>
+          </div>
+        )}
+
         {/* Site assignment */}
         <label style={{ display: "block", marginBottom: 8 }}>
           <span style={{ fontSize: 11.5, color: "#c9c1b0", fontWeight: 700 }}>Assigned site</span>
@@ -627,7 +661,7 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
         </label>
 
         <Field label="Job title (optional)" value={jobTitle} onChange={setJobTitle} placeholder="e.g. Casual / Technician" />
-        <Field label="Rate per shift (optional)" value={dailyWage} onChange={setDailyWage} placeholder="e.g. 800" type="number" inputMode="decimal" />
+        {!isExtra && <Field label="Rate per shift (optional)" value={dailyWage} onChange={setDailyWage} placeholder="e.g. 800" type="number" inputMode="decimal" />}
         <Field label="Phone (optional)" value={phone} onChange={setPhone} placeholder="+254…" />
         <Field label="Gender (optional)" value={gender} onChange={setGender} placeholder="e.g. Male / Female" />
         <Field label="Home address (optional)" value={address} onChange={setAddress} placeholder="Estate / town" />

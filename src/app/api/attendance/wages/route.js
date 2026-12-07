@@ -33,8 +33,10 @@ export async function GET(req) {
   if (workerId) where.workerId = workerId;
   // Each manager sees only the workers they registered; admins see all and may
   // narrow to one registrar via ?registeredBy=<userId>.
+  // Hours-based daily wages covers CASUAL workers only; extra workers (set wage
+  // per day) are reported under Extra workers.
   const wf = eventWorkerFilter(user, sp.get("registeredBy") || undefined);
-  if (wf) where.worker = wf;
+  where.worker = { kind: "CASUAL", ...(wf || {}) };
   const from = sp.get("from");
   const to = sp.get("to");
   // Fetch one day either side (in EAT) so a night shift that crosses midnight is

@@ -20,6 +20,9 @@ enum Role {
   SALES
   MANAGER
   PROJECT_MANAGER
+  // The overall project manager (not a site-level PM). Approves changes to an
+  // extra worker's wage before they take effect. A senior, usually single holder.
+  OVERALL_PROJECT_MANAGER
   TECHNICAL_MANAGER
   // Executive offices — exactly one active holder each (see SINGLETON_ROLES).
   // The Chief Finance Officer and Managing Director in the LPO approval chain.
@@ -1101,10 +1104,75 @@ model Worker {
   updatedAt        DateTime     @updatedAt
   clockEvents      ClockEvent[]
 
+  // "Extra" workers: casual helpers whose pay is NOT based on hours — they are
+  // paid a set wage for the job (e.g. offloading sand). They register with the
+  // same identity details plus a reason and a wage, and still clock in/out, but
+  // each day present earns their wage (hours are ignored). kind = CASUAL (the
+  // default, hour/shift-based) or EXTRA.
+  kind             String       @default("CASUAL") // CASUAL | EXTRA
+  extraReason      String? // EXTRA: why they were registered (e.g. "offloading sand")
+  // EXTRA: the current wage paid for each day present. Snapshotted onto each
+  // ExtraPayment, so changing it never alters past payments. A CHANGE to this
+  // value needs Overall Project Manager approval (see ExtraWageChange) before it
+  // takes effect; the initial wage at registration needs no approval.
+  extraWage        Float?
+  extraTiming      String? // EXTRA: IMMEDIATE | WEEKLY | MONTHLY | END_OF_JOB
+  extraPayments    ExtraPayment[]
+  extraWageChanges ExtraWageChange[]
+
   @@index([active])
   @@index([name])
   @@index([siteId])
   @@index([idNumber])
+  @@index([kind])
+}
+
+// One extra worker's earning for one day present. Created when an EXTRA worker
+// first clocks in on a shift-day, snapshotting the wage, site and payment timing
+// that applied that day — so later wage changes never alter what was already
+// earned ("each day reflects its wage"). Tracks whether it has been paid.
+model ExtraPayment {
+  id             String    @id @default(cuid())
+  workerId       String
+  worker         Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  date           String // Nairobi shift-day, YYYY-MM-DD
+  wage           Float // snapshot of the wage that applied this day
+  site           String? // snapshot of the site
+  timing         String? // snapshot of payment timing (IMMEDIATE | WEEKLY | MONTHLY | END_OF_JOB)
+  paid           Boolean   @default(false)
+  paidAt         DateTime?
+  paidById       String?
+  paidByName     String?
+  recordedById   String?
+  recordedByName String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([workerId, date])
+  @@index([date])
+  @@index([paid])
+  @@index([site])
+}
+
+// A requested change to an EXTRA worker's wage. Held PENDING until the Overall
+// Project Manager approves; only then does the worker's extraWage change and the
+// new rate start applying to future days. Rejecting leaves the wage unchanged.
+model ExtraWageChange {
+  id              String    @id @default(cuid())
+  workerId        String
+  worker          Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  oldWage         Float?
+  newWage         Float
+  reason          String?
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedById   String?
+  requestedByName String?
+  approvedById    String?
+  approvedByName  String?
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([status])
+  @@index([workerId])
 }
 
 // One clock IN or OUT punch for a Worker, taken on the manager's phone.

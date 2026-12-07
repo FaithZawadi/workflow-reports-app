@@ -73,8 +73,10 @@ export async function GET(req) {
   const fetchFrom = addDays(from, -1), fetchTo = addDays(to, 1);
   const where = { at: { gte: new Date(fetchFrom + "T00:00:00" + EAT), lte: new Date(fetchTo + "T23:59:59.999" + EAT) } };
   const scope = eventWorkerFilter(user, sp.get("registeredBy") || undefined) || {};
-  const workerFilter = { ...(site ? { siteName: site } : {}), ...scope };
-  if (Object.keys(workerFilter).length) where.worker = workerFilter;
+  // Hours-based report covers CASUAL workers only; extra workers (set wage per
+  // day) are reported under Extra workers, not here.
+  const workerFilter = { kind: "CASUAL", ...(site ? { siteName: site } : {}), ...scope };
+  where.worker = workerFilter;
 
   const events = await prisma.clockEvent.findMany({
     where,

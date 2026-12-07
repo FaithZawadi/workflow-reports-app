@@ -135,8 +135,12 @@ export async function POST(req) {
   // clocking of the day. This clock-IN opens a new shift window (>10h after the
   // previous shift started); if an earlier shift also started within the last 24h,
   // this is a second/double shift and is held for Managing Director approval.
+  // Extra workers are paid a set wage per day, not by hours — the double/short/
+  // full-shift rules don't apply to them.
+  const isExtra = worker.kind === "EXTRA";
+
   let isDouble = false;
-  if (newRules && type === "IN" && startsNewWindow) {
+  if (newRules && !isExtra && type === "IN" && startsNewWindow) {
     const priorShiftIn = await prisma.clockEvent.findFirst({
       where: {
         workerId: worker.id,
@@ -179,6 +183,28 @@ export async function POST(req) {
     },
   });
 
+  // Extra worker: paid a set wage per day present (hours ignored). On the FIRST
+  // clock-IN of the day, record that day's payment, snapshotting the current
+  // wage, site and timing — so a later wage change never alters this day's pay.
+  // Keyed unique per worker+day, so extra clock-ins the same day don't double it.
+  if (isExtra && type === "IN" && worker.extraWage != null) {
+    try {
+      await prisma.extraPayment.upsert({
+        where: { workerId_date: { workerId: worker.id, date: dayStr } },
+        update: {},
+        create: {
+          workerId: worker.id,
+          date: dayStr,
+          wage: worker.extraWage,
+          site: event.site || worker.siteName || null,
+          timing: worker.extraTiming || null,
+          recordedById: user.sub || null,
+          recordedByName: user.name || null,
+        },
+      });
+    } catch {}
+  }
+
   // Close-out handling for a clock-OUT. The clock-IN that opened this shift is
   // found directly — it may sit on the PREVIOUS calendar day for a shift that ran
   // overnight, so looking it up (not the same-day set) keeps night shifts correct.
@@ -208,7 +234,7 @@ export async function POST(req) {
       const worked = whenMs - inMs;
       let hold = null;
       if (faceFailed) hold = "FACE";
-      else if (inRules && worked < FULL_MS) hold = "SHORT";
+      else if (inRules && !isExtra && worked < FULL_MS) hold = "SHORT";
       if (hold && !openIn.approvalStatus) {
         await prisma.clockEvent.update({ where: { id: openIn.id }, data: { approvalStatus: "PENDING", approvalReason: hold } });
         pendingApproval = true;

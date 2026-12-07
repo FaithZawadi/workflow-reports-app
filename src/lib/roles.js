@@ -43,6 +43,7 @@ export const ALL_ROLES = [
   "FOREMAN",
   "MANAGER",
   "PROJECT_MANAGER",
+  "OVERALL_PROJECT_MANAGER",
   "TECHNICAL_MANAGER",
   "PROCUREMENT_MANAGER",
   "CFO",
@@ -123,8 +124,14 @@ export const canApproveQuotes = (input) => intersects(input, QUOTE_APPROVER_ROLE
 // Attendance / clocking is run by a manager (a registered workflow user). Only
 // these roles may open the clocking station, register workers, and see the
 // attendance reports. The workers who clock in/out are NOT system users.
-export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "MANAGING_DIRECTOR", "FOREMAN"];
+export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "MANAGING_DIRECTOR", "FOREMAN"];
 export const canManageAttendance = (input) => intersects(input, ATTENDANCE_MANAGER_ROLES);
+
+// Extra workers (paid a set wage per job, not by hours): a CHANGE to an extra
+// worker's wage must be approved by the OVERALL Project Manager (not a site PM)
+// before it takes effect. Admin is a backstop.
+export const EXTRA_WAGE_APPROVER_ROLES = ["OVERALL_PROJECT_MANAGER", "ADMIN"];
+export const canApproveExtraWage = (input) => intersects(input, EXTRA_WAGE_APPROVER_ROLES);
 
 // FOREMAN — a clocking-only login. A foreman runs the clocking station (register
 // & clock site workers) and nothing else; they are not staff. A user who holds

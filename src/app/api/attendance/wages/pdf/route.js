@@ -3,7 +3,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { canManageAttendance } from "@/lib/roles";
-import { eventWorkerFilter } from "@/lib/attendanceScope";
+import { eventWorkerFilter, workerWhere } from "@/lib/attendanceScope";
 import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
 import { AttendanceWagesDocument } from "@/pdf/AttendanceWagesDocument";
 import { logoDataUrl } from "@/lib/logo";
@@ -38,8 +38,10 @@ export async function GET(req) {
   const where = {};
   if (site) where.site = site;
   if (workerId) where.workerId = workerId;
+  // The hours-based wages section covers CASUAL workers only — extra workers are
+  // paid a set wage per day and get their own section below.
   const wf = eventWorkerFilter(user, registeredBy);
-  if (wf) where.worker = wf;
+  where.worker = { kind: "CASUAL", ...(wf || {}) };
   // Fetch one day either side so a cross-midnight night shift is read whole;
   // shifts are attributed to their clock-in day and only in-range days counted.
   if (from || to) {
@@ -96,6 +98,26 @@ export async function GET(req) {
   }
   rows.sort((a, b) => a.workerName.localeCompare(b.workerName));
 
+  // Extra workers: set-wage-per-day payments over the same period, as their own
+  // section (one line per worker: days, total earned, unpaid).
+  const exWhere = { worker: workerWhere(user, registeredBy) };
+  if (site) exWhere.site = site;
+  if (workerId) exWhere.workerId = workerId;
+  if (from || to) exWhere.date = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+  const exPayments = await prisma.extraPayment.findMany({
+    where: exWhere,
+    select: { workerId: true, date: true, wage: true, paid: true, worker: { select: { name: true, siteName: true, extraReason: true } } },
+  });
+  const exMap = new Map();
+  let exTotDays = 0, exTotPay = 0, exTotUnpaid = 0;
+  for (const p of exPayments) {
+    const m = exMap.get(p.workerId) || { workerName: p.worker?.name || "—", reason: p.worker?.extraReason || null, site: p.worker?.siteName || null, days: 0, total: 0, unpaid: 0 };
+    m.days += 1; m.total += p.wage; if (!p.paid) m.unpaid += p.wage;
+    exMap.set(p.workerId, m);
+    exTotDays += 1; exTotPay += p.wage; if (!p.paid) exTotUnpaid += p.wage;
+  }
+  const extraRows = [...exMap.values()].sort((a, b) => a.workerName.localeCompare(b.workerName));
+
   const rangeLabel = from || to ? `${from ? fmtD(from) : "start"} – ${to ? fmtD(to) : "today"}` : "All time";
   const filterParts = [];
   if (site) filterParts.push(`Site: ${site}`);
@@ -106,6 +128,8 @@ export async function GET(req) {
     React.createElement(AttendanceWagesDocument, {
       rows,
       totals: { days: totDays, units: totUnits, pending: totPending, pay: totPay, unset },
+      extraRows,
+      extraTotals: { days: exTotDays, pay: exTotPay, unpaid: exTotUnpaid },
       rangeLabel,
       filterLabel,
       generatedByName: user.name || user.email,

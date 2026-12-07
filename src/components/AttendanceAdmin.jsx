@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { PaperCard, SectionBar } from "./ui";
+import ExtraWorkers from "./ExtraWorkers";
 import { GOLD, COAL, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -21,7 +22,7 @@ export default function AttendanceAdmin() {
   }, []);
   useEffect(() => { refreshPending(); }, [refreshPending]);
 
-  const tabs = [["log", "Clock log"], ["report", "Clocking report"], ["workers", "Workers"], ["wages", "Daily wages"]];
+  const tabs = [["log", "Clock log"], ["report", "Clocking report"], ["workers", "Workers"], ["wages", "Daily wages"], ["extra", "Extra workers"]];
   if (canApprove) tabs.push(["approvals", "Approvals"]);
 
   return (
@@ -45,7 +46,7 @@ export default function AttendanceAdmin() {
             </button>
           ))}
         </div>
-        {tab === "log" ? <ClockLog /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : tab === "approvals" ? <Approvals onChange={refreshPending} /> : <WagesReport />}
+        {tab === "log" ? <ClockLog /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : tab === "extra" ? <ExtraWorkers /> : tab === "approvals" ? <Approvals onChange={refreshPending} /> : <WagesReport />}
       </PaperCard>
     </div>
   );
@@ -475,7 +476,7 @@ function Workers() {
 
   const load = useCallback(async () => {
     setBusy(true);
-    try { const r = await fetch("/api/attendance/workers?all=1"); const d = await r.json(); if (r.ok) setWorkers(d.workers || []); } catch {}
+    try { const r = await fetch("/api/attendance/workers?all=1&kind=CASUAL"); const d = await r.json(); if (r.ok) setWorkers(d.workers || []); } catch {}
     setBusy(false);
   }, []);
   useEffect(() => { load(); }, [load]);

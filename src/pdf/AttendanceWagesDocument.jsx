@@ -40,7 +40,7 @@ const s = StyleSheet.create({
 // Accumulated wages: one line per casual, summing every day and shift they
 // worked over the selected period. Pay = shifts worked × the worker's per-shift
 // rate.
-export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, rangeLabel, generatedByName, logoSrc }) {
+export function AttendanceWagesDocument({ rows = [], totals = {}, extraRows = [], extraTotals = {}, filterLabel, rangeLabel, generatedByName, logoSrc }) {
   return (
     <Document>
       <Page size="A4" style={s.page} wrap>
@@ -105,9 +105,46 @@ export function AttendanceWagesDocument({ rows = [], totals = {}, filterLabel, r
           <Text style={s.note}>{totals.unset} worker{totals.unset === 1 ? " has" : "s have"} no per-shift rate set, so their pay is not included in the total. Set a rate under Workers.</Text>
         ) : null}
         {totals.pending ? (
-          <Text style={s.note}>{totals.pending} shift{totals.pending === 1 ? " is" : "s are"} pending Managing Director approval (short or double shifts) and are NOT in the totals until approved.</Text>
+          <Text style={s.note}>{totals.pending} shift{totals.pending === 1 ? " is" : "s are"} pending Managing Director approval (early clock-out or double shift) and are NOT in the totals until approved.</Text>
         ) : null}
-        <Text style={s.note}>&quot;Shifts&quot; counts payable units: a full shift = 1, a half shift = ½. A worker reaching the halfway point (≈4h) earns a full shift; clocking out between the first quarter (2h) and half earns a half shift. A clock-out within the first quarter, and any second/double shift in a day, are held for Managing Director approval. Pay = shifts (units) × the worker&#39;s rate.</Text>
+        <Text style={s.note}>&quot;Shifts&quot; counts full shifts (full shifts only — no half shifts). Working the full 8h day, or being auto-clocked-out at the 10h mark, earns one full shift; an early clock-out, and any double shift (more than one shift within 24h), are held for Managing Director approval. Pay = full shifts × the worker&#39;s rate.</Text>
+
+        {/* Extra workers — paid a set wage per day, not by hours */}
+        {extraRows.length > 0 && (
+          <View wrap={false}>
+            <View style={{ marginTop: 16 }}>
+              <TitlePill title="Extra payments" status={{ label: `${extraRows.length} worker${extraRows.length === 1 ? "" : "s"}`, bg: R.COAL, color: R.GOLD }} />
+            </View>
+            <Text style={s.sub}>Set-wage helpers (paid per job, not by hours) · each day present earns their wage</Text>
+            <View style={[s.row, { marginTop: 10 }]}>
+              <Text style={[s.th, s.cNo]}>#</Text>
+              <Text style={[s.th, { width: "27%" }]}>Worker</Text>
+              <Text style={[s.th, { width: "27%" }]}>Reason</Text>
+              <Text style={[s.th, { width: "15%" }]}>Site</Text>
+              <Text style={[s.th, { width: "8%", textAlign: "center" }]}>Days</Text>
+              <Text style={[s.th, { width: "9%", textAlign: "right" }]}>Total</Text>
+              <Text style={[s.th, { width: "10%", textAlign: "right" }]}>Unpaid</Text>
+            </View>
+            {extraRows.map((r, i) => (
+              <View style={[s.row, { backgroundColor: i % 2 ? "#FBF8F1" : "#fff" }]} key={i} wrap={false}>
+                <Text style={[s.td, s.cNo, s.num, { color: MUTE }]}>{i + 1}</Text>
+                <Text style={[s.td, { width: "27%" }, s.tdName]}>{r.workerName}</Text>
+                <Text style={[s.td, { width: "27%" }]}>{r.reason || "—"}</Text>
+                <Text style={[s.td, { width: "15%" }]}>{r.site || "—"}</Text>
+                <Text style={[s.td, { width: "8%", textAlign: "center" }, s.num]}>{r.days}</Text>
+                <Text style={[s.td, { width: "9%", textAlign: "right" }, s.num, { fontFamily: "Courier-Bold" }]}>{money(r.total)}</Text>
+                <Text style={[s.td, { width: "10%", textAlign: "right" }, s.num, r.unpaid > 0 ? { color: FAIL } : { color: MUTE }]}>{r.unpaid > 0 ? money(r.unpaid) : "—"}</Text>
+              </View>
+            ))}
+            <View style={s.totRow} wrap={false}>
+              <Text style={s.totLabel}>EXTRA TOTAL · {extraRows.length} worker{extraRows.length === 1 ? "" : "s"}</Text>
+              <Text style={[s.totCell, { width: "8%", textAlign: "center" }]}>{extraTotals.days || 0}</Text>
+              <Text style={[s.totPay, { width: "9%", textAlign: "right" }]}>{money(extraTotals.pay || 0)}</Text>
+              <Text style={[s.totCell, { width: "10%", textAlign: "right", color: (extraTotals.unpaid || 0) > 0 ? "#ffb3a7" : "#fff" }]}>{(extraTotals.unpaid || 0) > 0 ? money(extraTotals.unpaid) : "—"}</Text>
+            </View>
+            <Text style={s.note}>Extra workers are paid a set wage for the job; each day present earns their wage (hours are ignored). &quot;Unpaid&quot; is the portion not yet marked paid. A wage change needs Overall Project Manager approval and never alters past days.</Text>
+          </View>
+        )}
 
         <PdfFooter serial="Accumulated wages" />
       </Page>
