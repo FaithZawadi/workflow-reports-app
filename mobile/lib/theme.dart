@@ -49,7 +49,13 @@ const Map<String, String> kRoleLabel = {
   'SALES': 'Sales',
   'MANAGER': 'Client/Manager',
   'PROJECT_MANAGER': 'Project Manager',
+  'OVERALL_PROJECT_MANAGER': 'Overall Project Manager',
   'TECHNICAL_MANAGER': 'Technical Manager',
+  'FOREMAN': 'Foreman (Clocking only)',
+  'MANAGING_DIRECTOR': 'Managing Director',
+  'PROCUREMENT_MANAGER': 'Procurement Manager',
+  'CFO': 'Chief Finance Officer',
+  'HR': 'HR / Training',
   'ADMIN': 'Administrator',
   'CLIENT': 'Client',
 };

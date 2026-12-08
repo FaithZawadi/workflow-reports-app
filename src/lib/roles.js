@@ -250,6 +250,26 @@ export const canSeePurchaseRequests = (input) => intersects(input, PR_CREATE_ROL
 export const canCreatePurchaseRequests = (input) => intersects(input, PR_CREATE_ROLES);
 export const canReviewPurchaseRequests = (input) => intersects(input, PR_REVIEW_ROLES);
 
+// Petty cash forms (voucher + advance): raised by most staff, then signed off
+// through a workflow — Prepared (creator) -> Checked -> CFO -> MD (Authorised).
+export const PETTY_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+export const PETTY_CHECK_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "ADMIN"];
+export const PETTY_CFO_ROLES = ["CFO", "ADMIN"];
+export const PETTY_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const PETTY_STAGE_ROLES = {
+  PENDING_CHECK: PETTY_CHECK_ROLES, // first sign-off: Checked by
+  PENDING_CFO: PETTY_CFO_ROLES,     // Chief Finance Officer approves
+  PENDING_MD: PETTY_MD_ROLES,       // Managing Director authorises
+};
+export const PETTY_REVIEW_ROLES = [...new Set([...PETTY_CHECK_ROLES, ...PETTY_CFO_ROLES, ...PETTY_MD_ROLES])];
+export const canSeePettyCash = (input) => intersects(input, PETTY_CREATE_ROLES);
+export const canCreatePettyCash = (input) => intersects(input, PETTY_CREATE_ROLES);
+export const canReviewPettyCash = (input) => intersects(input, PETTY_REVIEW_ROLES);
+export const canApprovePettyStage = (status, input) => {
+  const roles = PETTY_STAGE_ROLES[status];
+  return roles ? intersects(input, roles) : false;
+};
+
 // PM/TM/admin see & prepare all quotations; supervisors get a scoped read view;
 // Technicians & Sales see only their own; clients raise requests.
 export const canSeeQuotations = (input) =>

@@ -120,9 +120,9 @@ const s = StyleSheet.create({
   tRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4.5, paddingHorizontal: 9, borderBottomWidth: 0.5, borderBottomColor: "#C9C1B0" },
   tK: { fontSize: 8.5, color: MUTE, fontFamily: "QSansBold" },
   tV: { fontSize: 8.5, color: INK, fontFamily: "Courier-Bold" },
-  tGrand: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: COAL, paddingVertical: 6, paddingHorizontal: 9 },
-  tGK: { fontSize: 9, color: GOLD, fontFamily: "QSansBold", letterSpacing: 0.5 },
-  tGV: { fontSize: 10.5, color: "#fff", fontFamily: "Courier-Bold" },
+  tGrand: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: GOLD, paddingVertical: 7, paddingHorizontal: 9 },
+  tGK: { fontSize: 9.5, color: COAL, fontFamily: "QSansBold", letterSpacing: 0.5, textTransform: "uppercase" },
+  tGV: { fontSize: 11, color: COAL, fontFamily: "Courier-Bold" },
   words: { marginTop: 8, fontSize: 9, fontFamily: "QSansBold" },
   // Terms box.
   termsFull: { marginTop: 10, padding: 8, borderWidth: 0.5, borderColor: "#C9C1B0", borderRadius: 3, backgroundColor: "#FBF8F1" },

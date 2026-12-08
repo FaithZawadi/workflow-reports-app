@@ -24,6 +24,9 @@ enum Role {
   // extra worker's wage before they take effect. A senior, usually single holder.
   OVERALL_PROJECT_MANAGER
   TECHNICAL_MANAGER
+  // Procurement Manager — approves purchase requests/orders at the procurement
+  // stage. (Was referenced in code but missing from this enum; added in 0063.)
+  PROCUREMENT_MANAGER
   // Executive offices — exactly one active holder each (see SINGLETON_ROLES).
   // The Chief Finance Officer and Managing Director in the LPO approval chain.
   CFO
@@ -1245,4 +1248,50 @@ model ClockEvent {
   @@index([at])
   @@index([type])
   @@index([approvalStatus])
+}
+
+// Petty cash forms: a Voucher (money spent, with particulars) and an Advance
+// (money advanced). Both are signed off through a workflow: Prepared (creator)
+// -> Checked -> CFO -> MD (Authorised). Same table, kind distinguishes them.
+model PettyCash {
+  id       String   @id @default(cuid())
+  number   String   @unique // QSL-PCV-... (voucher) or QSL-PCA-... (advance)
+  kind     String // VOUCHER | ADVANCE
+  status   String   @default("DRAFT") // DRAFT | PENDING_CHECK | PENDING_CFO | PENDING_MD | APPROVED | DECLINED | CANCELLED
+  date     DateTime @default(now())
+  currency String   @default("KES")
+
+  payeeName     String? // Payee (voucher) / Pay to (advance)
+  amount        Float   @default(0) // voucher total / advance sum
+  amountInWords String?
+  // Voucher-specific
+  allocationAccount String?
+  particulars       Json? // [{ description, amount }]
+  // Advance-specific
+  beingAdvanceFor String?
+
+  // Sign-off trail (workflow): Prepared -> Checked -> CFO -> MD (Authorised).
+  preparedByName    String?
+  preparedById      String?
+  preparedAt        DateTime?
+  checkedByName     String?
+  checkedById       String?
+  checkedAt         DateTime?
+  cfoApprovedByName String?
+  cfoApprovedById   String?
+  cfoApprovedAt     DateTime?
+  mdApprovedByName  String?
+  mdApprovedById    String?
+  mdApprovedAt      DateTime?
+  declineComment    String?
+
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([kind])
+  @@index([status])
+  @@index([createdAt])
+  @@index([createdById])
 }

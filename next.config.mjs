@@ -43,6 +43,11 @@ const nextConfig = {
   reactStrictMode: true,
   output: "standalone", // small self-contained server build for Docker
   poweredByHeader: false, // don't advertise "X-Powered-By: Next.js"
+  // The app never uses next/image, so disable the built-in Image Optimization
+  // API entirely. That endpoint (/_next/image) has carried the most serious
+  // Next.js CVEs (SSRF / DoS / image-decoder RCE); turning it off removes the
+  // attack surface with no functional cost.
+  images: { unoptimized: true },
   // @react-pdf/renderer must run in the Node.js runtime, not bundled for the browser
   experimental: {
     serverComponentsExternalPackages: ["@react-pdf/renderer", "bcryptjs", "nodemailer", "playwright-core", "playwright"],

@@ -4,6 +4,13 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/app_drawer.dart';
+import 'clock_screen.dart';
+
+// Roles that may open the clocking station (mirrors ATTENDANCE_MANAGER_ROLES).
+const _kAttendanceRoles = {
+  'ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'OVERALL_PROJECT_MANAGER',
+  'TECHNICAL_MANAGER', 'MANAGING_DIRECTOR', 'FOREMAN',
+};
 
 // Profile + logout. Kept deliberately simple: who you are, the roles you hold,
 // the client you belong to (if any), and a prominent sign-out.
@@ -16,6 +23,7 @@ class AccountScreen extends StatelessWidget {
     final s = context.watch<Session>();
     final user = s.user;
     final roles = user == null ? <String>[] : (user.roles.isNotEmpty ? user.roles : [user.role]);
+    final canClock = roles.any(_kAttendanceRoles.contains);
 
     return Scaffold(
       appBar: AppBar(title: const Brand(onDark: true)),
@@ -51,6 +59,37 @@ class AccountScreen extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(height: 16),
+
+                if (canClock) ...[
+                  const SectionBar('Attendance'),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(kRadius),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ClockScreen()),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(kRadius), boxShadow: kSoftShadow),
+                      child: Row(children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.fingerprint, size: 22, color: kCoal),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Clocking station', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kInk)),
+                            SizedBox(height: 2),
+                            Text('Clock workers in/out · register workers', style: TextStyle(fontSize: 12, color: kMute)),
+                          ]),
+                        ),
+                        const Icon(Icons.chevron_right, color: kMute),
+                      ]),
+                    ),
+                  ),
+                ],
 
                 const SectionBar('Roles'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
