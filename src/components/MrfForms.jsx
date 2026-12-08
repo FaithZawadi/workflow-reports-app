@@ -9,8 +9,8 @@ import PdfPreview from "./PdfPreview";
 // requests, shown here as forms.
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
-  PENDING: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
-  PENDING_HOD: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
+  PENDING_HOD: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
   PENDING_CFO: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
   PENDING_MD: { label: "Awaiting MD", bg: "#fde3d3", color: "#9a3b12" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
@@ -18,14 +18,15 @@ const STATUS_CHIP = {
   CONVERTED: { label: "Raised as LPO", bg: "#e7effb", color: "#2a5aa0" },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
 };
-// Three-stage approval: Head of Department -> CFO -> MD. Roles that act per stage.
+// MRF two-stage approval: Chief Finance Officer -> Managing Director. Roles that
+// act per stage (the first stage is CFO; legacy PENDING/PENDING_HOD = CFO stage).
 const PR_STAGE_ROLES = {
-  PENDING: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
-  PENDING_HOD: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
+  PENDING: ["CFO", "ADMIN"],
+  PENDING_HOD: ["CFO", "ADMIN"],
   PENDING_CFO: ["CFO", "ADMIN"],
   PENDING_MD: ["MANAGING_DIRECTOR", "ADMIN"],
 };
-const STAGE_NAME = { PENDING: "HOD", PENDING_HOD: "HOD", PENDING_CFO: "CFO", PENDING_MD: "MD" };
+const STAGE_NAME = { PENDING: "CFO", PENDING_HOD: "CFO", PENDING_CFO: "CFO", PENDING_MD: "MD" };
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
 const PAY_MODES = ["", "Cash", "Cheque", "Bank transfer", "M-Pesa", "Credit / on account"];
@@ -48,6 +49,7 @@ export default function MrfForms({ profile }) {
   const load = async () => {
     setErr("");
     const params = new URLSearchParams();
+    params.set("docType", "MRF"); // this screen is material requisitions only
     if (status !== "all") params.set("status", status);
     if (q.trim()) params.set("q", q.trim());
     const res = await fetch(`/api/purchase-requests?${params.toString()}`);
@@ -94,7 +96,6 @@ export default function MrfForms({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
-          <option value="PENDING_HOD">Awaiting HOD</option>
           <option value="PENDING_CFO">Awaiting CFO</option>
           <option value="PENDING_MD">Awaiting MD</option>
           <option value="APPROVED">Approved</option>
@@ -160,6 +161,14 @@ export default function MrfForms({ profile }) {
                                 <button className="btn" onClick={() => review(pr, "approve")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: PASS }}>✓ Approve ({STAGE_NAME[pr.status]})</button>
                                 <button className="btn" onClick={() => review(pr, "decline")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: FAIL }}>✕ Decline</button>
                               </>
+                            )}
+                            {pr.status === "APPROVED" && (myRoles.includes("MANAGING_DIRECTOR") || isAdmin) && (
+                              <button className="btn" onClick={async () => {
+                                const name = typeof window !== "undefined" ? window.prompt("Assign to (responsible person) — leave blank to clear:", pr.assignedToName || "") : "";
+                                if (name === null) return;
+                                const res = await fetch(`/api/purchase-requests/${pr.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "assign", assignedToName: name }) });
+                                if (res.ok) load(); else { const d = await res.json().catch(() => ({})); setErr(d.error || "Could not assign."); }
+                              }} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}>{pr.assignedToName ? `Assigned: ${pr.assignedToName}` : "Assign"}</button>
                             )}
                           </div>
                         </td>
@@ -264,7 +273,7 @@ function MrfCreateForm({ preparedBy, onClose, onSaved }) {
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount, requiredBy, items: clean, draft }),
+        body: JSON.stringify({ docType: "MRF", title, projectName, projectNumber, storeName, checkedByName, paymentMode, paymentTerms, payeeName, paymentAccount, requiredBy, items: clean, draft }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }

@@ -156,17 +156,34 @@ export const isSingletonRole = (r) => SINGLETON_ROLES.includes(r);
 export const INVOICE_ROLES = ["ADMIN", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR"];
 export const canSeeInvoices = (input) => intersects(input, INVOICE_ROLES);
 
+// Invoice approval chain: a DRAFT invoice is approved by the Chief Finance
+// Officer, then the Managing Director, before it can be issued to the client.
+// After MD approval a responsible person may optionally be assigned. Admin is a
+// backstop on each stage.
+export const INVOICE_CFO_ROLES = ["CFO", "ADMIN"];
+export const INVOICE_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const INVOICE_STAGE_ROLES = {
+  PENDING_CFO: INVOICE_CFO_ROLES,
+  PENDING_MD: INVOICE_MD_ROLES,
+};
+export const canApproveInvoiceStage = (status, input) => {
+  const roles = INVOICE_STAGE_ROLES[status];
+  return roles ? intersects(input, roles) : false;
+};
+
 // Local Purchase Orders are raised by managers, the CFO and the Managing
 // Director — never technicians (who raise purchase requests instead) — and
-// approved up a three-stage chain: Procurement Manager -> Chief Finance Officer
-// -> Managing Director.
-export const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
-// Stage 1 of the LPO chain is the Procurement Manager. (LPO_TM_ROLES is kept for
-// backwards compatibility but no longer gates a stage.)
-export const LPO_PROC_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
+// approved up a three-stage chain: Overall Project Manager -> Procurement
+// Manager -> Managing Director. (The status values PENDING_TM/PENDING_CFO are
+// kept for in-flight orders, but the ROLE that acts on each stage is now as
+// below — only these managerial roles see Approve/Decline, never field staff.)
+export const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+// Stage 1 — Overall Project Manager. Stage 2 (status PENDING_CFO) — Procurement
+// Manager. Stage 3 — Managing Director. LPO_TM_ROLES is legacy and unused.
+export const LPO_PROC_ROLES = ["OVERALL_PROJECT_MANAGER", "ADMIN"]; // stage 1
 export const LPO_TM_ROLES = ["TECHNICAL_MANAGER", "ADMIN"];
-export const LPO_CFO_ROLES = ["CFO", "ADMIN"];
-export const LPO_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const LPO_CFO_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"]; // stage 2 (status PENDING_CFO)
+export const LPO_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"]; // stage 3
 // Anyone who can create or approve an LPO can open the LPO list.
 export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_PROC_ROLES, ...LPO_CFO_ROLES, ...LPO_MD_ROLES])];
 export const canSeeLpos = (input) => intersects(input, LPO_ROLES);
@@ -185,15 +202,17 @@ export const canApproveLpoStage = (status, input) => {
   return roles ? intersects(input, roles) : false;
 };
 
-// Purchase requests: any staffer (technicians included) may raise one. They are
-// approved up a three-stage chain: Head of Department (the department managers) ->
-// Chief Finance Officer -> Managing Director. An approved request can then be
-// raised as an LPO by the LPO creators.
-export const PR_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
-// Stage roles. The legacy single-stage "PENDING" is treated as the HOD stage.
-export const PR_HOD_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"];
-export const PR_PR_CFO_ROLES = ["CFO", "ADMIN"];
-export const PR_PR_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+// Purchase requests: any staffer (technicians included) may RAISE one. They are
+// approved up a three-stage chain: Overall Project Manager -> Procurement Manager
+// -> Managing Director. Only those three managerial roles (and admin as a
+// backstop) see Approve/Decline — never field staff. An approved request can then
+// be raised as an LPO. The status values PENDING_HOD/PENDING_CFO are kept for
+// in-flight requests; the ROLE acting on each stage is now as below.
+export const PR_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+// Stage roles. The legacy single-stage "PENDING" is treated as the first stage.
+export const PR_HOD_ROLES = ["OVERALL_PROJECT_MANAGER", "ADMIN"]; // stage 1: Overall Project Manager
+export const PR_PR_CFO_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];  // stage 2 (status PENDING_CFO): Procurement Manager
+export const PR_PR_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];     // stage 3: Managing Director
 export const PR_STAGE_ROLES = {
   PENDING: PR_HOD_ROLES, // legacy rows awaiting their first review
   PENDING_HOD: PR_HOD_ROLES,
@@ -204,8 +223,29 @@ export const canApprovePrStage = (status, input) => {
   const roles = PR_STAGE_ROLES[status];
   return roles ? intersects(input, roles) : false;
 };
-// Everyone in the approval chain can open the review queue and see all requests.
-export const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+
+// MRFs (material requisitions) are the SAME record type as purchase requests
+// (docType "MRF"), but follow a different chain: Chief Finance Officer -> Managing
+// Director, with an optional responsible-person assignment after MD. The status
+// values are shared; the role acting on each stage differs by docType.
+export const MRF_CFO_ROLES = ["CFO", "ADMIN"];
+export const MRF_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+export const MRF_STAGE_ROLES = {
+  PENDING: MRF_CFO_ROLES,
+  PENDING_HOD: MRF_CFO_ROLES, // legacy rows — treated as the CFO stage
+  PENDING_CFO: MRF_CFO_ROLES,
+  PENDING_MD: MRF_MD_ROLES,
+};
+// The approver roles for a document type ("PR" | "MRF") at a given stage.
+export const docStageRoles = (docType, status) => (docType === "MRF" ? MRF_STAGE_ROLES : PR_STAGE_ROLES)[status];
+export const canApproveDocStage = (docType, status, input) => {
+  const roles = docStageRoles(docType, status);
+  return roles ? intersects(input, roles) : false;
+};
+
+// The approval chains can open the review queue and see all requests/MRFs. The
+// CFO is included so they can review MRFs (approval itself is gated per stage).
+export const PR_REVIEW_ROLES = ["OVERALL_PROJECT_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 export const canSeePurchaseRequests = (input) => intersects(input, PR_CREATE_ROLES);
 export const canCreatePurchaseRequests = (input) => intersects(input, PR_CREATE_ROLES);
 export const canReviewPurchaseRequests = (input) => intersects(input, PR_REVIEW_ROLES);

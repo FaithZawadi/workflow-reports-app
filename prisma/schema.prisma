@@ -792,7 +792,10 @@ model Quotation {
 }
 
 enum InvoiceStatus {
-  DRAFT // raised, not yet issued to the client
+  DRAFT // raised, not yet submitted for approval
+  PENDING_CFO // submitted, awaiting Chief Finance Officer approval
+  PENDING_MD // CFO approved, awaiting Managing Director approval
+  APPROVED // CFO + MD approved — may now be issued to the client
   UNPAID // issued, awaiting payment
   PAID // settled
   CANCELLED // voided
@@ -885,7 +888,11 @@ enum LpoStatus {
 // financial authority lives on the LPO's three-stage approval.
 model PurchaseRequest {
   id     String   @id @default(cuid())
-  number String   @unique // QSL-PR-2026-00001
+  number String   @unique // QSL-PR-2026-00001 (PR) or QSL-MRF-2026-00001 (MRF)
+  // Document type. "PR" = purchase request (approved Overall PM -> Procurement ->
+  // MD). "MRF" = material requisition form (approved CFO -> MD, with an optional
+  // responsible-person assignment after MD). Same table, different chain & number.
+  docType String   @default("PR")
   status PrStatus @default(PENDING)
 
   requestedByName String
@@ -932,10 +939,16 @@ model PurchaseRequest {
   lpoId     String?
   lpoNumber String?
 
+  // MRF only: a responsible person may optionally be assigned after MD approval.
+  assignedToName String?
+  assignedToId   String?
+  assignedAt     DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
+  @@index([docType])
   @@index([createdAt])
   @@index([requestedById])
 }
@@ -998,6 +1011,20 @@ model Invoice {
   issuedById   String?
   issuedAt     DateTime?
   paidAt       DateTime?
+
+  // Approval trail: a draft invoice must be approved by the Chief Finance Officer
+  // then the Managing Director before it can be issued to the client. After MD
+  // approval a responsible person may OPTIONALLY be assigned to own/action it.
+  cfoApprovedByName String?
+  cfoApprovedById   String?
+  cfoApprovedAt     DateTime?
+  mdApprovedByName  String?
+  mdApprovedById    String?
+  mdApprovedAt      DateTime?
+  approvalComment   String? // reason given when an approval is rejected
+  assignedToName    String?
+  assignedToId      String?
+  assignedAt        DateTime?
 
   // Opaque slug for sharing the invoice PDF with a client (/d/inv/<token>).
   shareToken String? @unique
@@ -1125,6 +1152,11 @@ model Worker {
   // PAID, and days after it as unpaid. Null = nothing marked paid yet. Changing
   // it never alters the attendance itself — it only records what has been paid.
   wagesPaidThrough String?
+
+  // GPS location captured on the device when the worker was registered, so there
+  // is a record of where each worker was added (parallels the clock-in location).
+  regLat           Float?
+  regLng           Float?
 
   @@index([active])
   @@index([name])

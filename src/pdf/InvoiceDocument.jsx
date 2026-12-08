@@ -18,6 +18,9 @@ const PASS = "#2E7D46";
 
 const STATUS = {
   DRAFT: { label: "DRAFT", color: "#6B6355" },
+  PENDING_CFO: { label: "AWAITING CFO", color: "#8a6d00" },
+  PENDING_MD: { label: "AWAITING MD", color: "#9a3b12" },
+  APPROVED: { label: "APPROVED", color: "#2a5aa0" },
   UNPAID: { label: "UNPAID", color: "#B03A2E" },
   PAID: { label: "PAID", color: PASS },
   CANCELLED: { label: "CANCELLED", color: COAL },
@@ -164,14 +167,11 @@ export function InvoiceDocument({ invoice, logoSrc, qrSrc }) {
       <Page size="A4" style={s.page} wrap>
         <PdfHeader
           logoSrc={logoSrc}
-          contactLines={[
-            `${COMPANY.postal || COMPANY.address} · ${COMPANY.website}`,
-            `${COMPANY.email} · ${COMPANY.phone}${COMPANY.pin ? ` · PIN ${COMPANY.pin}` : ""}`,
-          ]}
           meta={[
             { k: "DATE", v: fmt(inv.issuedAt || inv.createdAt) },
             { k: "NO.", v: inv.number, mono: true },
             ...(inv.ref ? [{ k: "REF.", v: inv.ref }] : []),
+            ...(COMPANY.pin ? [{ k: "PIN", v: COMPANY.pin, mono: true }] : []),
             { k: "DUE", v: inv.dueDate ? fmt(inv.dueDate) : "On receipt" },
           ]}
         />

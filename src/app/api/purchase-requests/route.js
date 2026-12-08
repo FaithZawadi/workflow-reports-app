@@ -36,7 +36,9 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const q = (searchParams.get("q") || "").trim();
+  const docType = searchParams.get("docType");
   const where = { AND: [] };
+  if (docType === "PR" || docType === "MRF") where.AND.push({ docType });
   const isAdmin = rolesOf(user).includes("ADMIN");
   if (!canReview(user)) {
     where.AND.push({ requestedById: user.sub || "__none__" }); // non-reviewers see only their own (incl. own drafts)
@@ -86,7 +88,9 @@ export async function POST(req) {
 
   const settings = await getSettings();
   const currency = String(body.currency || settings.finance?.currency || "KES");
-  const number = await nextSerial("PR");
+  // Document type decides the number series and the approval chain.
+  const docType = body.docType === "MRF" ? "MRF" : "PR";
+  const number = await nextSerial(docType);
 
   const toDate = (v) => {
     if (!v) return null;
@@ -97,7 +101,9 @@ export async function POST(req) {
   const created = await prisma.purchaseRequest.create({
     data: {
       number,
-      status: body.draft === true ? "DRAFT" : "PENDING_HOD",
+      docType,
+      // First stage differs by type: PR -> Overall PM (PENDING_HOD), MRF -> CFO.
+      status: body.draft === true ? "DRAFT" : (docType === "MRF" ? "PENDING_CFO" : "PENDING_HOD"),
       requestedByName: user.name,
       requestedById: user.sub || null,
       title: String(body.title || "").trim() || null,
@@ -123,7 +129,7 @@ export async function POST(req) {
     action: "CREATE",
     entity: "PURCHASE_REQUEST",
     entityId: created.number,
-    summary: `Purchase request ${created.number} raised by ${user.name}`,
+    summary: `${docType === "MRF" ? "Material requisition" : "Purchase request"} ${created.number} raised by ${user.name}`,
   });
 
   return Response.json({ id: created.id, number: created.number });

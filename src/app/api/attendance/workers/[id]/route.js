@@ -35,7 +35,7 @@ export async function GET(_req, { params }) {
   }
   const w = await prisma.worker.findUnique({
     where: { id: params.id },
-    select: { id: true, name: true, registeredById: true, idPhoto: true, idPhotoBack: true, gender: true, address: true, nextOfKin: true, nextOfKinPhone: true, registeredByName: true, createdAt: true },
+    select: { id: true, name: true, registeredById: true, idPhoto: true, idPhotoBack: true, gender: true, address: true, nextOfKin: true, nextOfKinPhone: true, registeredByName: true, createdAt: true, regLat: true, regLng: true },
   });
   if (!w) return Response.json({ error: "Worker not found." }, { status: 404 });
   if (!mayActOn(user, w)) return Response.json({ error: "You can only view workers you registered." }, { status: 403 });

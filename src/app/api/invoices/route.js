@@ -47,7 +47,7 @@ export async function GET(req) {
     select: {
       id: true, number: true, clientName: true, subject: true, status: true,
       currency: true, grandTotal: true, dueDate: true, issuedByName: true, issuedById: true,
-      createdAt: true, issuedAt: true, paidAt: true,
+      createdAt: true, issuedAt: true, paidAt: true, assignedToName: true,
     },
   });
   return Response.json({ invoices });
@@ -111,7 +111,9 @@ export async function POST(req) {
 
   const totals = computeInvoiceTotals(items, vatRate, retentionRate);
   const number = await nextSerial("INV");
-  const status = body.status === "DRAFT" ? "DRAFT" : "UNPAID";
+  // New invoices start as a DRAFT — they must be submitted and approved by the
+  // CFO then the Managing Director before they can be issued to the client.
+  const status = "DRAFT";
   const dueDate = body.dueDate ? new Date(body.dueDate) : null;
 
   const created = await prisma.invoice.create({
@@ -140,7 +142,7 @@ export async function POST(req) {
       dueDate: dueDate && !isNaN(dueDate) ? dueDate : null,
       issuedByName: user.name,
       issuedById: user.sub,
-      issuedAt: status === "UNPAID" ? new Date() : null,
+      issuedAt: null,
     },
   });
 

@@ -4,6 +4,9 @@ import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#e8e3d6", color: INK },
+  PENDING_CFO: { label: "Awaiting CFO", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_MD: { label: "Awaiting MD", bg: "#fde3d3", color: "#9a3b12" },
+  APPROVED: { label: "Approved · to issue", bg: "#e7effb", color: "#2a5aa0" },
   UNPAID: { label: "Unpaid", bg: "#fdecec", color: "#C62828" },
   PAID: { label: "Paid", bg: "#eaf4ee", color: PASS },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
@@ -47,6 +50,23 @@ export default function Invoices({ profile }) {
     load();
   };
 
+  // Approval workflow action (submit / approve / reject / issue / assign).
+  const act = async (inv, action, extra = {}) => {
+    setErr("");
+    const res = await fetch(`/api/invoices/${inv.id}`, {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, ...extra }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setErr(d.error || "Could not update the invoice.");
+    load();
+  };
+  // May this user approve the invoice at its current stage? CFO at PENDING_CFO,
+  // Managing Director at PENDING_MD (admin is a backstop on both).
+  const canApproveStage = (inv) =>
+    (inv.status === "PENDING_CFO" && (myRoles.includes("CFO") || myRoles.includes("ADMIN"))) ||
+    (inv.status === "PENDING_MD" && (myRoles.includes("MANAGING_DIRECTOR") || myRoles.includes("ADMIN")));
+
   return (
     <div style={{ maxWidth: 1040, margin: "0 auto", padding: "8px 2px 40px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
@@ -61,9 +81,12 @@ export default function Invoices({ profile }) {
         <input className="input" placeholder="Search number, client, subject…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} style={{ flex: "1 1 240px" }} />
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 150 }}>
           <option value="all">All statuses</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PENDING_CFO">Awaiting CFO</option>
+          <option value="PENDING_MD">Awaiting MD</option>
+          <option value="APPROVED">Approved (to issue)</option>
           <option value="UNPAID">Unpaid</option>
           <option value="PAID">Paid</option>
-          <option value="DRAFT">Draft</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
       </div>
@@ -102,13 +125,28 @@ export default function Invoices({ profile }) {
                       <td style={{ padding: "8px 10px", color: MUTE, fontSize: 12.5 }}>{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : "—"}</td>
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
                         <a className="btn" href={`/api/invoices/${inv.id}/pdf`} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>PDF</a>{" "}
-                        {canEditInvoice(inv) && inv.status !== "CANCELLED" ? (
+                        {canEditInvoice(inv) && inv.status !== "CANCELLED" && inv.status !== "PAID" ? (
                           <><button className="btn" onClick={() => setEditing(inv)} style={{ fontSize: 12 }}>✎ Edit</button>{" "}</>
                         ) : null}
-                        {inv.status === "PAID" ? (
-                          <button className="btn" onClick={() => markPaid(inv, false)} style={{ fontSize: 12, color: WAIT }}>Unmark</button>
-                        ) : inv.status !== "CANCELLED" ? (
+                        {inv.status === "DRAFT" && canEditInvoice(inv) ? (
+                          <button className="btn" onClick={() => act(inv, "submit")} style={{ fontSize: 12, color: "#2a5aa0" }}>Submit for approval</button>
+                        ) : null}
+                        {canApproveStage(inv) ? (
+                          <>
+                            <button className="btn" onClick={() => act(inv, "approve")} style={{ fontSize: 12, color: PASS }}>Approve ({inv.status === "PENDING_CFO" ? "CFO" : "MD"})</button>{" "}
+                            <button className="btn" onClick={() => act(inv, "reject", { comment: (typeof window !== "undefined" ? window.prompt("Reason for returning to draft (optional):") : "") || "" })} style={{ fontSize: 12, color: FAIL }}>Reject</button>
+                          </>
+                        ) : null}
+                        {inv.status === "APPROVED" && canEditInvoice(inv) ? (
+                          <>
+                            <button className="btn" onClick={() => act(inv, "issue")} style={{ fontSize: 12, color: PASS }}>Issue</button>{" "}
+                            <button className="btn" onClick={() => act(inv, "assign", { assignedToName: (typeof window !== "undefined" ? window.prompt("Assign to (responsible person) — leave blank to clear:", inv.assignedToName || "") : "") || "" })} style={{ fontSize: 12 }}>{inv.assignedToName ? `Assigned: ${inv.assignedToName}` : "Assign"}</button>
+                          </>
+                        ) : null}
+                        {inv.status === "UNPAID" ? (
                           <button className="btn" onClick={() => markPaid(inv, true)} style={{ fontSize: 12, color: PASS }}>Mark paid</button>
+                        ) : inv.status === "PAID" ? (
+                          <button className="btn" onClick={() => markPaid(inv, false)} style={{ fontSize: 12, color: WAIT }}>Unmark</button>
                         ) : null}
                       </td>
                     </tr>

@@ -211,6 +211,8 @@ export async function POST(req) {
       extraReason,
       extraWage,
       extraTiming,
+      regLat: Number.isFinite(Number(body.regLat)) ? Number(body.regLat) : null,
+      regLng: Number.isFinite(Number(body.regLng)) ? Number(body.regLng) : null,
       registeredById: user.sub || null,
       registeredByName: user.name || null,
     },

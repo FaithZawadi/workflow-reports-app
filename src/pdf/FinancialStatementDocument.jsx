@@ -168,12 +168,9 @@ export function FinancialStatementDocument({ statement, logoSrc, qrSrc }) {
       <Page size="A4" style={s.page} wrap>
         <PdfHeader
           logoSrc={logoSrc}
-          contactLines={[
-            `${COMPANY.postal || COMPANY.address} · ${COMPANY.website}`,
-            `${COMPANY.email} · ${COMPANY.phone}${COMPANY.pin ? ` · PIN ${COMPANY.pin}` : ""}`,
-          ]}
           meta={[
             { k: "STATEMENT", v: d.ref, mono: true },
+            ...(COMPANY.pin ? [{ k: "PIN", v: COMPANY.pin, mono: true }] : []),
             { k: "PERIOD", v: `${d.from} – ${d.to}` },
             { k: "AS AT", v: d.asOf },
           ]}

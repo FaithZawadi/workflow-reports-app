@@ -5,25 +5,25 @@ import PdfPreview from "./PdfPreview";
 
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
-  PENDING: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
-  PENDING_HOD: { label: "Awaiting HOD", bg: "#fff3d6", color: "#8a6d00" },
-  PENDING_CFO: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
+  PENDING: { label: "Awaiting Overall PM", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_HOD: { label: "Awaiting Overall PM", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_CFO: { label: "Awaiting Procurement", bg: "#fdebd3", color: "#9a5a12" },
   PENDING_MD: { label: "Awaiting MD", bg: "#fde3d3", color: "#9a3b12" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   DECLINED: { label: "Declined", bg: "#fdecec", color: "#C62828" },
   CONVERTED: { label: "Raised as LPO", bg: "#e7effb", color: "#2a5aa0" },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
 };
-// Three-stage approval: Head of Department -> CFO -> MD. The role that may act on
-// each pending stage.
+// Three-stage approval: Overall Project Manager -> Procurement Manager -> MD. The
+// role that may act on each pending stage (status values kept for in-flight rows).
 const PR_STAGE_ROLES = {
-  PENDING: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
-  PENDING_HOD: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "ADMIN"],
-  PENDING_CFO: ["CFO", "ADMIN"],
+  PENDING: ["OVERALL_PROJECT_MANAGER", "ADMIN"],
+  PENDING_HOD: ["OVERALL_PROJECT_MANAGER", "ADMIN"],
+  PENDING_CFO: ["PROCUREMENT_MANAGER", "ADMIN"],
   PENDING_MD: ["MANAGING_DIRECTOR", "ADMIN"],
 };
-const STAGE_NAME = { PENDING: "HOD", PENDING_HOD: "HOD", PENDING_CFO: "CFO", PENDING_MD: "MD" };
-const PR_REVIEW_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+const STAGE_NAME = { PENDING: "Overall PM", PENDING_HOD: "Overall PM", PENDING_CFO: "Procurement", PENDING_MD: "MD" };
+const PR_REVIEW_ROLES = ["OVERALL_PROJECT_MANAGER", "PROCUREMENT_MANAGER", "MANAGING_DIRECTOR", "ADMIN"];
 const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
@@ -48,6 +48,7 @@ export default function PurchaseRequests({ profile }) {
   const load = async () => {
     setErr("");
     const params = new URLSearchParams();
+    params.set("docType", "PR"); // this screen is purchase requests only; MRFs have their own
     if (status !== "all") params.set("status", status);
     if (q.trim()) params.set("q", q.trim());
     const res = await fetch(`/api/purchase-requests?${params.toString()}`);
@@ -94,8 +95,8 @@ export default function PurchaseRequests({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
-          <option value="PENDING_HOD">Awaiting HOD</option>
-          <option value="PENDING_CFO">Awaiting CFO</option>
+          <option value="PENDING_HOD">Awaiting Overall PM</option>
+          <option value="PENDING_CFO">Awaiting Procurement</option>
           <option value="PENDING_MD">Awaiting MD</option>
           <option value="APPROVED">Approved</option>
           <option value="CONVERTED">Raised as LPO</option>
@@ -195,7 +196,7 @@ function RequestForm({ onClose, onSaved }) {
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean, draft }),
+        body: JSON.stringify({ docType: "PR", title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean, draft }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }

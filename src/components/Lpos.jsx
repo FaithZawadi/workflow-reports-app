@@ -5,16 +5,16 @@ import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#e8e3d6", color: INK },
   PENDING: { label: "Pending", bg: "#fff3d6", color: "#8a6d00" },
-  PENDING_TM: { label: "Procurement Mgr", bg: "#fff3d6", color: "#8a6d00" },
-  PENDING_CFO: { label: "CFO", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_TM: { label: "Overall PM", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_CFO: { label: "Procurement", bg: "#fff3d6", color: "#8a6d00" },
   PENDING_MD: { label: "Managing Dir.", bg: "#fff3d6", color: "#8a6d00" },
   APPROVED: { label: "Approved", bg: "#eaf4ee", color: PASS },
   CANCELLED: { label: "Cancelled", bg: COAL, color: GOLD },
 };
 // Who may approve each pending stage (mirrors the server-side gate).
 const STAGE = {
-  PENDING_TM: { label: "Procurement Manager", roles: ["PROCUREMENT_MANAGER", "ADMIN"] },
-  PENDING_CFO: { label: "Chief Finance Officer", roles: ["CFO", "ADMIN"] },
+  PENDING_TM: { label: "Overall Project Manager", roles: ["OVERALL_PROJECT_MANAGER", "ADMIN"] },
+  PENDING_CFO: { label: "Procurement Manager", roles: ["PROCUREMENT_MANAGER", "ADMIN"] },
   PENDING_MD: { label: "Managing Director", roles: ["MANAGING_DIRECTOR", "ADMIN"] },
 };
 const CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];

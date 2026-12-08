@@ -597,10 +597,13 @@ function RegisterWorker({ videoRef, onClose, onSaved, grabFrame }) {
       setBusy(false);
       return setErr("No face detected in the photo — face the camera in good light and retake. A clear face is required so the same person isn't registered twice.");
     }
+    // Capture the device's GPS location so there's a record of where the worker
+    // was registered (best-effort — registration still proceeds if it's denied).
+    const loc = await getLocation().catch(() => null);
     try {
       const r = await fetch("/api/attendance/workers", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, faceDescriptor, siteId: siteId || undefined, allowFaceDuplicate, kind: isExtra ? "EXTRA" : "CASUAL", extraReason: isExtra ? extraReason : undefined, extraWage: isExtra ? extraWage : undefined, extraTiming: isExtra ? extraTiming : undefined }),
+        body: JSON.stringify({ name, idNumber, idPhoto, idPhotoBack, phone, jobTitle, dailyWage, gender, address, nextOfKin, nextOfKinPhone, photo, faceDescriptor, siteId: siteId || undefined, allowFaceDuplicate, kind: isExtra ? "EXTRA" : "CASUAL", extraReason: isExtra ? extraReason : undefined, extraWage: isExtra ? extraWage : undefined, extraTiming: isExtra ? extraTiming : undefined, regLat: loc?.lat, regLng: loc?.lng }),
       });
       const d2 = await r.json();
       if (!r.ok) {

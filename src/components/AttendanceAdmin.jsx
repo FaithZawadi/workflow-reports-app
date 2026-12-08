@@ -664,7 +664,9 @@ function Workers() {
                 <div><b>Gender:</b> {w.gender || "—"} · <b>Address:</b> {w.address || "—"}</div>
                 <div><b>Next of kin:</b> {w.nextOfKin || "—"}{w.nextOfKinPhone ? ` (${w.nextOfKinPhone})` : ""}</div>
                 <div><b>Rate per shift:</b> {w.dailyWage != null ? `${money(w.dailyWage)} / shift` : "—"}</div>
-                <div style={{ color: MUTE }}>Registered by {w.registeredByName || "—"}{w.createdAt ? ` · ${new Date(w.createdAt).toLocaleDateString()}` : ""}</div>
+                <div style={{ color: MUTE }}>Registered by {w.registeredByName || "—"}{w.createdAt ? ` · ${new Date(w.createdAt).toLocaleDateString()}` : ""}
+                  {details[w.id] && details[w.id].regLat != null ? <> · <a href={`https://www.google.com/maps?q=${details[w.id].regLat},${details[w.id].regLng}`} target="_blank" rel="noreferrer" style={{ color: "#8a6d00" }}>registered location</a></> : null}
+                </div>
               </div>
             )}
           </div>
