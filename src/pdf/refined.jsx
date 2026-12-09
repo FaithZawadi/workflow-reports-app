@@ -53,23 +53,24 @@ const s = StyleSheet.create({
 
   // ---- header (letterhead: logo · company + address · divider · meta) ------
   header: {},
-  hRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  hLeft: { flexDirection: "column", alignItems: "center", flex: 1, paddingRight: 16 },
-  // The logo is the full vertical lockup (icon over the QALIBRATED SYSTEMS
-  // wordmark), so it already carries the company name — no separate name line.
-  logo: { width: 66, height: 80, objectFit: "contain", marginBottom: 5 },
+  hRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  // Left: the vertical logo lockup on its own (icon over the QALIBRATED SYSTEMS
+  // wordmark) — it already carries the company name, so no separate name line.
+  hLeft: { justifyContent: "center" },
+  logo: { width: 86, height: 104, objectFit: "contain" },
   brand: { fontSize: 13, fontFamily: "QSansBold", color: R.COAL, letterSpacing: 0.3, textAlign: "center", marginBottom: 3 },
   brandGold: { color: R.GOLD_DK },
-  hText: { alignItems: "center" },
-  contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3, textAlign: "center" },
-  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 1.5, fontFamily: "QSansBold", textAlign: "center" },
-  // Thin vertical divider between the address block and the meta block.
-  hDivider: { width: 0.8, alignSelf: "stretch", backgroundColor: R.HAIR, marginRight: 14 },
-  hRight: { width: 176 },
-  metaRow: { flexDirection: "row", alignItems: "baseline", marginBottom: 4 },
-  metaK: { fontSize: 7.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.3, width: 56 },
-  metaV: { fontSize: 9, fontFamily: "QSansBold", color: R.COAL, flex: 1 },
-  metaVMono: { fontSize: 8.6, fontFamily: "Courier-Bold", color: R.COAL, flex: 1 },
+  // Right: document meta (date / no. / pin) over a hairline, then the address
+  // and contact lines — all right-aligned so the two sides read as one unit.
+  hRight: { alignItems: "flex-end", flexShrink: 1 },
+  metaBlock: { marginBottom: 6 },
+  metaRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "baseline", marginBottom: 3 },
+  metaK: { fontSize: 7.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.4, width: 44, textAlign: "right", marginRight: 8 },
+  metaV: { fontSize: 9, fontFamily: "QSansBold", color: R.COAL, width: 128 },
+  metaVMono: { fontSize: 8.6, fontFamily: "Courier-Bold", color: R.COAL, width: 128 },
+  hContact: { alignItems: "flex-end", borderTopWidth: 0.8, borderTopColor: R.HAIR, paddingTop: 5, width: 180 },
+  contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3, textAlign: "right" },
+  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 2.5, fontFamily: "QSansBold", textAlign: "right" },
   headRule: { borderBottomWidth: 1.2, borderBottomColor: R.COAL, marginTop: 9 },
 
   // ---- title pill ---------------------------------------------------------
@@ -162,29 +163,31 @@ export function RefinedHeader({ logoSrc, meta = [], contactLines }) {
   return (
     <View style={s.header}>
       <View style={s.hRow}>
-        {/* The vertical logo lockup (icon + QALIBRATED SYSTEMS wordmark) on top,
-            with the address + contact lines centred beneath it. */}
+        {/* Left: the vertical logo lockup on its own. */}
         <View style={s.hLeft}>
           {logoSrc ? (
             /* eslint-disable-next-line jsx-a11y/alt-text */
             <Image src={logoSrc} style={s.logo} />
           ) : null}
-          <View style={s.hText}>
+        </View>
+        {/* Right: document meta over a hairline, then address + contacts. */}
+        <View style={s.hRight}>
+          {meta.length ? (
+            <View style={s.metaBlock}>
+              {meta.map((m, i) => (
+                <View key={i} style={s.metaRow}>
+                  <Text style={s.metaK}>{m.k}</Text>
+                  <Text style={m.mono ? s.metaVMono : s.metaV}>{m.v}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={s.hContact}>
             {lines.map((ln, i) => (
               <Text key={i} style={s.contact}>{ln}</Text>
             ))}
-            <Text style={s.contactGold}>{COMPANY.email}  |  {COMPANY.website}</Text>
+            <Text style={s.contactGold}>{COMPANY.email}  ·  {COMPANY.website}</Text>
           </View>
-        </View>
-        {/* Divider + right-hand meta block */}
-        {meta.length ? <View style={s.hDivider} /> : null}
-        <View style={s.hRight}>
-          {meta.map((m, i) => (
-            <View key={i} style={s.metaRow}>
-              <Text style={s.metaK}>{m.k}</Text>
-              <Text style={m.mono ? s.metaVMono : s.metaV}>{m.v}</Text>
-            </View>
-          ))}
         </View>
       </View>
       <View style={s.headRule} />
