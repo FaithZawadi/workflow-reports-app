@@ -54,21 +54,20 @@ const s = StyleSheet.create({
   // ---- header (letterhead: logo · company + address · divider · meta) ------
   header: {},
   hRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  // Left: the vertical logo lockup on its own (icon over the QALIBRATED SYSTEMS
-  // wordmark) — it already carries the company name, so no separate name line.
-  hLeft: { justifyContent: "center" },
-  logo: { width: 86, height: 104, objectFit: "contain" },
+  // Left: the vertical logo lockup (icon over the QALIBRATED SYSTEMS wordmark)
+  // with the document meta (date / no. / ref / pin / due) set right beside it.
+  hLeftGroup: { flexDirection: "row", alignItems: "center" },
+  logo: { width: 84, height: 100, objectFit: "contain" },
+  hvDivider: { width: 0.8, height: 72, backgroundColor: R.HAIR, marginHorizontal: 14, alignSelf: "center" },
   brand: { fontSize: 13, fontFamily: "QSansBold", color: R.COAL, letterSpacing: 0.3, textAlign: "center", marginBottom: 3 },
   brandGold: { color: R.GOLD_DK },
-  // Right: document meta (date / no. / pin) over a hairline, then the address
-  // and contact lines — all right-aligned so the two sides read as one unit.
+  metaBlock: {},
+  metaRow: { flexDirection: "row", alignItems: "baseline", marginBottom: 3.5 },
+  metaK: { fontSize: 7.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.4, width: 36, marginRight: 8 },
+  metaV: { fontSize: 9, fontFamily: "QSansBold", color: R.COAL },
+  metaVMono: { fontSize: 8.6, fontFamily: "Courier-Bold", color: R.COAL },
+  // Right: the address + contact lines, right-aligned to a clean edge.
   hRight: { alignItems: "flex-end", flexShrink: 1 },
-  metaBlock: { marginBottom: 6 },
-  metaRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "baseline", marginBottom: 3 },
-  metaK: { fontSize: 7.4, fontFamily: "QSansBold", color: R.FAINT, letterSpacing: 0.4, width: 44, textAlign: "right", marginRight: 8 },
-  metaV: { fontSize: 9, fontFamily: "QSansBold", color: R.COAL, width: 128 },
-  metaVMono: { fontSize: 8.6, fontFamily: "Courier-Bold", color: R.COAL, width: 128 },
-  hContact: { alignItems: "flex-end", borderTopWidth: 0.8, borderTopColor: R.HAIR, paddingTop: 5, width: 180 },
   contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3, textAlign: "right" },
   contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 2.5, fontFamily: "QSansBold", textAlign: "right" },
   headRule: { borderBottomWidth: 1.2, borderBottomColor: R.COAL, marginTop: 9 },
@@ -163,15 +162,13 @@ export function RefinedHeader({ logoSrc, meta = [], contactLines }) {
   return (
     <View style={s.header}>
       <View style={s.hRow}>
-        {/* Left: the vertical logo lockup on its own. */}
-        <View style={s.hLeft}>
+        {/* Left: logo lockup + document meta (date / no. / … / due) beside it. */}
+        <View style={s.hLeftGroup}>
           {logoSrc ? (
             /* eslint-disable-next-line jsx-a11y/alt-text */
             <Image src={logoSrc} style={s.logo} />
           ) : null}
-        </View>
-        {/* Right: document meta over a hairline, then address + contacts. */}
-        <View style={s.hRight}>
+          {meta.length ? <View style={s.hvDivider} /> : null}
           {meta.length ? (
             <View style={s.metaBlock}>
               {meta.map((m, i) => (
@@ -182,12 +179,13 @@ export function RefinedHeader({ logoSrc, meta = [], contactLines }) {
               ))}
             </View>
           ) : null}
-          <View style={s.hContact}>
-            {lines.map((ln, i) => (
-              <Text key={i} style={s.contact}>{ln}</Text>
-            ))}
-            <Text style={s.contactGold}>{COMPANY.email}  ·  {COMPANY.website}</Text>
-          </View>
+        </View>
+        {/* Right: address + contact lines, right-aligned. */}
+        <View style={s.hRight}>
+          {lines.map((ln, i) => (
+            <Text key={i} style={s.contact}>{ln}</Text>
+          ))}
+          <Text style={s.contactGold}>{COMPANY.email}  ·  {COMPANY.website}</Text>
         </View>
       </View>
       <View style={s.headRule} />
