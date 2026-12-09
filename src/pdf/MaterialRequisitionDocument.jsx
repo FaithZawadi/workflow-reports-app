@@ -19,10 +19,11 @@ const s = StyleSheet.create({
   page: { paddingTop: 22, paddingBottom: 54, paddingHorizontal: 26, fontSize: 9, color: INK, fontFamily: "QSans" },
   // masthead
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  brand: { flexDirection: "row", alignItems: "center" },
-  logo: { width: 40, height: 40, marginRight: 8, objectFit: "contain" },
-  brandName: { fontSize: 15, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.3 },
-  brandSub: { fontSize: 7, color: GOLD_DK, fontFamily: "QSansBold" },
+  brand: { flexDirection: "column", alignItems: "center" },
+  // Full vertical lockup (icon + wordmark) — carries the company name itself.
+  logo: { width: 46, height: 56, marginBottom: 3, objectFit: "contain" },
+  brandName: { fontSize: 13, fontFamily: "QSansBold", color: COAL, letterSpacing: 0.3, textAlign: "center" },
+  brandSub: { fontSize: 7, color: GOLD_DK, fontFamily: "QSansBold", textAlign: "center" },
   headRight: { alignItems: "flex-end" },
   serial: { fontSize: 12, fontFamily: "Courier-Bold", color: RED, letterSpacing: 1 },
   tagline: { fontSize: 6.5, color: "#fff", backgroundColor: COAL, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 2, marginTop: 3 },
@@ -85,10 +86,7 @@ export function MaterialRequisitionDocument({ request, logoSrc }) {
         <View style={s.head}>
           <View style={s.brand}>
             {logoSrc ? (/* eslint-disable-next-line jsx-a11y/alt-text */ <Image src={logoSrc} style={s.logo} />) : null}
-            <View>
-              <Text style={s.brandName}>QALIBRATED SYSTEMS</Text>
-              <Text style={s.brandSub}>Inventing and Making it Happen</Text>
-            </View>
+            <Text style={s.brandSub}>Inventing and Making it Happen</Text>
           </View>
           <View style={s.headRight}>
             <Text style={s.serial}>{r.number || ""}</Text>

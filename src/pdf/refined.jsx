@@ -54,13 +54,15 @@ const s = StyleSheet.create({
   // ---- header (letterhead: logo · company + address · divider · meta) ------
   header: {},
   hRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  hLeft: { flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 16 },
-  logo: { width: 86, height: 70, objectFit: "contain", marginRight: 14 },
-  brand: { fontSize: 12.5, fontFamily: "QSansBold", color: R.COAL, letterSpacing: 0.2, marginBottom: 2.5 },
+  hLeft: { flexDirection: "column", alignItems: "center", flex: 1, paddingRight: 16 },
+  // The logo is the full vertical lockup (icon over the QALIBRATED SYSTEMS
+  // wordmark), so it already carries the company name — no separate name line.
+  logo: { width: 66, height: 80, objectFit: "contain", marginBottom: 5 },
+  brand: { fontSize: 13, fontFamily: "QSansBold", color: R.COAL, letterSpacing: 0.3, textAlign: "center", marginBottom: 3 },
   brandGold: { color: R.GOLD_DK },
-  hText: { flex: 1, paddingTop: 1 },
-  contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3 },
-  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 1.5, fontFamily: "QSansBold" },
+  hText: { alignItems: "center" },
+  contact: { fontSize: 8, color: R.INK, marginTop: 1.5, lineHeight: 1.3, textAlign: "center" },
+  contactGold: { fontSize: 8, color: R.GOLD_DK, marginTop: 1.5, fontFamily: "QSansBold", textAlign: "center" },
   // Thin vertical divider between the address block and the meta block.
   hDivider: { width: 0.8, alignSelf: "stretch", backgroundColor: R.HAIR, marginRight: 14 },
   hRight: { width: 176 },
@@ -160,14 +162,14 @@ export function RefinedHeader({ logoSrc, meta = [], contactLines }) {
   return (
     <View style={s.header}>
       <View style={s.hRow}>
-        {/* Logo + company name & address */}
+        {/* The vertical logo lockup (icon + QALIBRATED SYSTEMS wordmark) on top,
+            with the address + contact lines centred beneath it. */}
         <View style={s.hLeft}>
           {logoSrc ? (
             /* eslint-disable-next-line jsx-a11y/alt-text */
             <Image src={logoSrc} style={s.logo} />
           ) : null}
           <View style={s.hText}>
-            <Text style={s.brand}>{COMPANY.name}</Text>
             {lines.map((ln, i) => (
               <Text key={i} style={s.contact}>{ln}</Text>
             ))}

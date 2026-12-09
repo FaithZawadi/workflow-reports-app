@@ -66,10 +66,10 @@
 
   /* ---------- header ---------- */
   .head{ display:flex; align-items:flex-start; gap:6mm; }
-  .head-id{ flex:1 1 auto; min-width:0; display:flex; gap:4.5mm; align-items:flex-start; }
-  .head-id img{ height:12.5mm; width:auto; display:block; flex:0 0 auto; }
-  .org{ padding-top:.8mm; min-width:0; }
-  .org .addr{ font-size:6.4pt; line-height:1.5; color:var(--muted); }
+  .head-id{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1.4mm; align-items:center; text-align:center; }
+  .head-id img{ height:18mm; width:auto; display:block; flex:0 0 auto; }
+  .org{ padding-top:0; min-width:0; }
+  .org .addr{ font-size:6.4pt; line-height:1.5; color:var(--muted); text-align:center; }
   .org .addr .net{ color:var(--gold-ink); }
   .head-meta{ flex:0 0 58mm; }
   .head-meta dl{ margin:0; display:grid; grid-template-columns:19mm 1fr; row-gap:1.15mm; }
