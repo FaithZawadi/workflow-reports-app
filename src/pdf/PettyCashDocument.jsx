@@ -94,7 +94,7 @@ function fmt(d) {
 }
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function SignBox({ cap, name, date }) {
+function SignBox({ cap, name, date, pendingName }) {
   return (
     <View style={s.signBox}>
       <Text style={s.signCap}>{cap}</Text>
@@ -104,6 +104,11 @@ function SignBox({ cap, name, date }) {
           <>
             <Text style={s.signName}>{name}</Text>
             {date ? <Text style={s.signDate}>{fmt(date)}</Text> : null}
+          </>
+        ) : pendingName ? (
+          <>
+            <Text style={[s.signName, { color: FAINT }]}>{pendingName}</Text>
+            <Text style={s.signPending}>Pending</Text>
           </>
         ) : (
           <Text style={s.signPending}>Pending</Text>
@@ -205,7 +210,7 @@ export function PettyCashDocument({ form, logoSrc }) {
           <Text style={s.signHead}>Sign-off</Text>
           <View style={s.signRow}>
             <SignBox cap="Prepared by" name={form.preparedByName} date={form.preparedAt} />
-            <SignBox cap="Checked by" name={form.checkedByName} date={form.checkedAt} />
+            <SignBox cap="Checked by" name={form.checkedByName} date={form.checkedAt} pendingName={form.checkerName} />
             <SignBox cap="Approved (CFO)" name={form.cfoApprovedByName} date={form.cfoApprovedAt} />
             <SignBox cap="Authorised (MD)" name={form.mdApprovedByName} date={form.mdApprovedAt} />
           </View>

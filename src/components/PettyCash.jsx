@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
+import { COAL, GOLD, INK, MUTE, PASS, FAIL, WAIT, ROLE_LABEL } from "@/lib/theme";
 
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#e8e3d6", color: INK },
@@ -13,9 +13,6 @@ const STATUS_CHIP = {
 };
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyLine = () => ({ description: "", amount: "" });
-
-// Who may sign off at each stage (mirrors the server; admin is a backstop).
-const CHECK_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "ADMIN"];
 
 export default function PettyCash({ profile }) {
   const [forms, setForms] = useState(null);
@@ -55,9 +52,11 @@ export default function PettyCash({ profile }) {
     load();
   };
 
-  // May this user sign off at the form's current stage?
+  // May this user sign off at the form's current stage? The first "Checked" stage
+  // belongs to the ONE line manager the creator assigned (admin is a backstop);
+  // the CFO and MD stages remain role-based.
   const canApproveStage = (f) =>
-    (f.status === "PENDING_CHECK" && CHECK_ROLES.some((r) => has(r))) ||
+    (f.status === "PENDING_CHECK" && ((f.checkerId && f.checkerId === myId) || has("ADMIN"))) ||
     (f.status === "PENDING_CFO" && (has("CFO") || has("ADMIN"))) ||
     (f.status === "PENDING_MD" && (has("MANAGING_DIRECTOR") || has("ADMIN")));
   const stageVerb = (f) => (f.status === "PENDING_CHECK" ? "Check" : f.status === "PENDING_CFO" ? "Approve (CFO)" : "Authorise (MD)");
@@ -122,6 +121,7 @@ export default function PettyCash({ profile }) {
                         <div style={{ fontWeight: 700, color: INK }}>{f.payeeName}</div>
                         {f.kind === "ADVANCE" && f.beingAdvanceFor ? <div className="muted" style={{ fontSize: 11.5 }}>{f.beingAdvanceFor}</div> : null}
                         {f.kind === "VOUCHER" && f.allocationAccount ? <div className="muted" style={{ fontSize: 11.5 }}>A/C: {f.allocationAccount}</div> : null}
+                        {f.checkerName ? <div className="muted" style={{ fontSize: 11.5 }}>Check: {f.checkerName}</div> : null}
                       </td>
                       <td style={{ padding: "8px 10px", textAlign: "right", fontFamily: "var(--mono)", fontWeight: 700 }}>{f.currency} {money(f.amount)}</td>
                       <td style={{ padding: "8px 10px" }}>
@@ -169,6 +169,9 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [currency, setCurrency] = useState("KES");
   const [amountInWords, setAmountInWords] = useState("");
+  // The line manager who will perform the first "Checked" sign-off.
+  const [checkerId, setCheckerId] = useState("");
+  const [managers, setManagers] = useState([]);
   // Voucher
   const [allocationAccount, setAllocationAccount] = useState("");
   const [lines, setLines] = useState([emptyLine()]);
@@ -178,6 +181,15 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+
+  // Load the pool of line managers the creator may assign as the checker.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/petty-cash/line-managers").then((r) => r.json()).then((d) => {
+      if (alive && Array.isArray(d.managers)) setManagers(d.managers);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     if (!form?.id) return;
@@ -189,6 +201,7 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
       setDate(v.date ? String(v.date).slice(0, 10) : new Date().toISOString().slice(0, 10));
       setCurrency(v.currency || "KES");
       setAmountInWords(v.amountInWords || "");
+      setCheckerId(v.checkerId || "");
       if (v.kind === "VOUCHER") {
         setAllocationAccount(v.allocationAccount || "");
         setLines(Array.isArray(v.particulars) && v.particulars.length ? v.particulars.map((p) => ({ description: p.description || "", amount: p.amount ?? "" })) : [emptyLine()]);
@@ -211,6 +224,7 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
 
   const save = async () => {
     if (!payeeName.trim()) return setErr(isAdvance ? "Enter who the advance is paid to." : "Enter the payee.");
+    if (!checkerId) return setErr("Select the line manager who should check this form.");
     if (isAdvance) {
       if (!(Number(amount) > 0)) return setErr("Enter the advance amount.");
     } else {
@@ -218,7 +232,7 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
     }
     setBusy(true); setErr("");
     try {
-      const payload = { kind, payeeName, date, currency, amountInWords };
+      const payload = { kind, payeeName, date, currency, amountInWords, checkerId };
       if (isAdvance) { payload.amount = Number(amount); payload.beingAdvanceFor = beingAdvanceFor; }
       else { payload.allocationAccount = allocationAccount; payload.particulars = lines.map((l) => ({ description: l.description, amount: Number(l.amount) || 0 })); }
       const res = await fetch(isEdit ? `/api/petty-cash/${form.id}` : "/api/petty-cash", {
@@ -248,6 +262,17 @@ function PettyForm({ kind: kindProp, form, onClose, onSaved }) {
           </div>
           <div><label style={lab}>Date</label><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div><label style={lab}>Currency</label><input className="input" value={currency} onChange={(e) => setCurrency(e.target.value)} /></div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <label style={lab}>Line manager to check <span style={{ color: "#C62828" }}>*</span></label>
+            <select className="input" value={checkerId} onChange={(e) => setCheckerId(e.target.value)} required>
+              <option value="">Select the line manager who should check this…</option>
+              {managers.map((m) => {
+                const label = (m.roles || []).map((r) => ROLE_LABEL?.[r] || r).join(", ");
+                return <option key={m.id} value={m.id}>{m.name}{label ? ` — ${label}` : ""}</option>;
+              })}
+            </select>
+            <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>They sign off first (Checked), then the CFO, then the MD.</div>
+          </div>
         </div>
 
         {isAdvance ? (

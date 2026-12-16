@@ -1270,6 +1270,11 @@ model PettyCash {
   // Advance-specific
   beingAdvanceFor String?
 
+  // The line manager the creator picked to perform the first "Checked" sign-off.
+  // Only this person (or an admin) may check the form at the PENDING_CHECK stage.
+  checkerId   String?
+  checkerName String?
+
   // Sign-off trail (workflow): Prepared -> Checked -> CFO -> MD (Authorised).
   preparedByName    String?
   preparedById      String?
@@ -1294,4 +1299,5 @@ model PettyCash {
   @@index([status])
   @@index([createdAt])
   @@index([createdById])
+  @@index([checkerId])
 }

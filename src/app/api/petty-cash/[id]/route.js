@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { canSeePettyCash, canApprovePettyStage, rolesOf } from "@/lib/roles";
+import { canSeePettyCash, canApprovePettyStage, canCheckPettyCash, canBePettyChecker, rolesOf } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -42,13 +42,21 @@ export async function PATCH(req, { params }) {
     if (body.action === "submit") {
       if (!canEdit(user, form)) return Response.json({ error: "Only the person who raised this form can submit it." }, { status: 403 });
       if (form.status !== "DRAFT" && form.status !== "DECLINED") return Response.json({ error: "Only a draft can be submitted for sign-off." }, { status: 400 });
+      if (!form.checkerId) return Response.json({ error: "Assign a line manager to check this form before submitting it." }, { status: 400 });
       const updated = await prisma.pettyCash.update({ where: { id: form.id }, data: { status: "PENDING_CHECK", declineComment: null } });
       await recordAudit({ actor: user, action: "UPDATE", entity: "PETTY_CASH", entityId: form.number, summary: `Petty cash ${kindLabel} ${form.number} submitted for sign-off by ${user.name}` });
       return Response.json({ ok: true, status: updated.status });
     }
 
     if (body.action === "approve") {
-      if (!canApprovePettyStage(form.status, user)) return Response.json({ error: "You can't sign off this form at its current stage." }, { status: 403 });
+      const canAct = form.status === "PENDING_CHECK"
+        ? canCheckPettyCash(form, user.sub, user)
+        : canApprovePettyStage(form.status, user);
+      if (!canAct) {
+        return Response.json({ error: form.status === "PENDING_CHECK"
+          ? "Only the line manager assigned to check this form can sign it off at this stage."
+          : "You can't sign off this form at its current stage." }, { status: 403 });
+      }
       const d = {};
       let stage = "";
       if (form.status === "PENDING_CHECK") {
@@ -66,7 +74,10 @@ export async function PATCH(req, { params }) {
     }
 
     if (body.action === "decline") {
-      if (!canApprovePettyStage(form.status, user)) return Response.json({ error: "You can't act on this form at its current stage." }, { status: 403 });
+      const canAct = form.status === "PENDING_CHECK"
+        ? canCheckPettyCash(form, user.sub, user)
+        : canApprovePettyStage(form.status, user);
+      if (!canAct) return Response.json({ error: "You can't act on this form at its current stage." }, { status: 403 });
       const comment = String(body.comment || "").trim().slice(0, 500) || null;
       const updated = await prisma.pettyCash.update({ where: { id: form.id }, data: { status: "DECLINED", declineComment: comment } });
       await recordAudit({ actor: user, action: "REJECT", entity: "PETTY_CASH", entityId: form.number, summary: `Petty cash ${kindLabel} ${form.number} declined by ${user.name}${comment ? ` — "${comment}"` : ""}` });
@@ -89,6 +100,16 @@ export async function PATCH(req, { params }) {
   if (form.status !== "DRAFT" && form.status !== "DECLINED") return Response.json({ error: "Only a draft can be edited." }, { status: 400 });
 
   const data = {};
+  if (body.checkerId !== undefined) {
+    const checkerId = String(body.checkerId || "").trim();
+    if (!checkerId) return Response.json({ error: "Select the line manager who should check this form." }, { status: 400 });
+    const checker = await prisma.user.findUnique({ where: { id: checkerId }, select: { id: true, name: true, active: true, roles: true } });
+    if (!checker || !checker.active || !canBePettyChecker(checker)) {
+      return Response.json({ error: "Pick an active line manager to check this form." }, { status: 400 });
+    }
+    data.checkerId = checker.id;
+    data.checkerName = checker.name;
+  }
   if (body.payeeName !== undefined) data.payeeName = String(body.payeeName || "").trim();
   if (body.amountInWords !== undefined) data.amountInWords = String(body.amountInWords || "").trim() || null;
   if (body.currency !== undefined) data.currency = String(body.currency || "KES");

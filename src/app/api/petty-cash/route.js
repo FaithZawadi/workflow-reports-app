@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { nextSerial } from "@/lib/serial";
 import { recordAudit } from "@/lib/audit";
-import { canSeePettyCash, canCreatePettyCash } from "@/lib/roles";
+import { canSeePettyCash, canCreatePettyCash, canBePettyChecker, PETTY_LINE_MANAGER_ROLES } from "@/lib/roles";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +42,7 @@ export async function GET(req) {
     select: {
       id: true, number: true, kind: true, status: true, date: true, currency: true,
       payeeName: true, amount: true, beingAdvanceFor: true, allocationAccount: true,
+      checkerId: true, checkerName: true,
       createdByName: true, createdById: true, createdAt: true,
     },
   });
@@ -70,6 +71,16 @@ export async function POST(req) {
   const currency = String(body.currency || settings.finance?.currency || "KES");
   const payeeName = String(body.payeeName || "").trim();
   if (!payeeName) return Response.json({ error: kind === "ADVANCE" ? "Enter who the advance is paid to." : "Enter the payee." }, { status: 400 });
+
+  // The creator must nominate the line manager who will perform the first
+  // "Checked" sign-off. Validate they exist, are active, and hold a line-manager
+  // role so only a legitimate manager can be assigned.
+  const checkerId = String(body.checkerId || "").trim();
+  if (!checkerId) return Response.json({ error: "Select the line manager who should check this form." }, { status: 400 });
+  const checker = await prisma.user.findUnique({ where: { id: checkerId }, select: { id: true, name: true, active: true, roles: true } });
+  if (!checker || !checker.active || !canBePettyChecker(checker)) {
+    return Response.json({ error: "Pick an active line manager (manager, project / technical / procurement manager) to check this form." }, { status: 400 });
+  }
 
   const date = body.date ? new Date(body.date) : new Date();
 
@@ -108,6 +119,9 @@ export async function POST(req) {
       allocationAccount,
       particulars,
       beingAdvanceFor,
+      // The line manager nominated to perform the first "Checked" sign-off.
+      checkerId: checker.id,
+      checkerName: checker.name,
       // "Prepared by" is the person who raises it.
       preparedByName: user.name,
       preparedById: user.sub || null,

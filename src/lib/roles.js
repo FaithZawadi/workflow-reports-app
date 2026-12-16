@@ -253,18 +253,29 @@ export const canReviewPurchaseRequests = (input) => intersects(input, PR_REVIEW_
 // Petty cash forms (voucher + advance): raised by most staff, then signed off
 // through a workflow — Prepared (creator) -> Checked -> CFO -> MD (Authorised).
 export const PETTY_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
-export const PETTY_CHECK_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "ADMIN"];
+// The line-manager roles a creator may pick as the person who performs the first
+// "Checked" sign-off. This is the pool the selector is populated from; the actual
+// check is gated on the ONE chosen person (see canCheckPettyCash), not the role.
+export const PETTY_LINE_MANAGER_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER"];
+export const PETTY_CHECK_ROLES = PETTY_LINE_MANAGER_ROLES;
 export const PETTY_CFO_ROLES = ["CFO", "ADMIN"];
 export const PETTY_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];
+// Who may act on each LATER stage by role. The first stage (PENDING_CHECK) is NOT
+// role-based — it is the specific line manager the creator selected (plus admin).
 export const PETTY_STAGE_ROLES = {
-  PENDING_CHECK: PETTY_CHECK_ROLES, // first sign-off: Checked by
-  PENDING_CFO: PETTY_CFO_ROLES,     // Chief Finance Officer approves
-  PENDING_MD: PETTY_MD_ROLES,       // Managing Director authorises
+  PENDING_CFO: PETTY_CFO_ROLES, // Chief Finance Officer approves
+  PENDING_MD: PETTY_MD_ROLES,   // Managing Director authorises
 };
 export const PETTY_REVIEW_ROLES = [...new Set([...PETTY_CHECK_ROLES, ...PETTY_CFO_ROLES, ...PETTY_MD_ROLES])];
 export const canSeePettyCash = (input) => intersects(input, PETTY_CREATE_ROLES);
 export const canCreatePettyCash = (input) => intersects(input, PETTY_CREATE_ROLES);
 export const canReviewPettyCash = (input) => intersects(input, PETTY_REVIEW_ROLES);
+// May this user be picked as a form's checking line manager?
+export const canBePettyChecker = (input) => intersects(input, PETTY_LINE_MANAGER_ROLES);
+// May this user perform the "Checked" sign-off on THIS form? Only the exact line
+// manager the creator selected, or an admin as a backstop.
+export const canCheckPettyCash = (form, userId, input) =>
+  rolesOf(input).includes("ADMIN") || !!(form && form.checkerId && userId && form.checkerId === userId);
 export const canApprovePettyStage = (status, input) => {
   const roles = PETTY_STAGE_ROLES[status];
   return roles ? intersects(input, roles) : false;
