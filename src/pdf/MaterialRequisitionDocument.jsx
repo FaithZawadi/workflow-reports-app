@@ -112,7 +112,7 @@ export function MaterialRequisitionDocument({ request, logoSrc }) {
             <View style={[s.gCell, { width: "40%" }]}><Text style={s.gLabel}>Approved By</Text><Text style={s.gVal}>{r.status === "APPROVED" || r.status === "CONVERTED" ? (r.reviewedByName || "") : ""}</Text></View>
           </View>
           <View style={s.gRowLast}>
-            <View style={[s.gCell, s.vdiv, { width: "60%" }]}><Text style={s.gLabel}>Checked By</Text><Text style={s.gVal}>{r.checkedByName || ""}</Text></View>
+            <View style={[s.gCell, s.vdiv, { width: "60%" }]}><Text style={s.gLabel}>Checked By</Text><Text style={s.gVal}>{r.techApprovedByName || r.checkedByName || ""}</Text></View>
             <View style={[s.gCell, { width: "40%" }]}><Text style={s.gLabel}>Date</Text><Text style={s.gVal}>{fmtDate(r.createdAt)}</Text></View>
           </View>
         </View>

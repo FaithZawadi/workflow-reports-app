@@ -901,6 +901,15 @@ model PurchaseRequest {
   requestedByName String
   requestedById   String?
 
+  // Technician-raised requests are checked FIRST by a specific Technical Manager
+  // the technician selects (status PENDING_TM). Only that TM (or admin) may act at
+  // that stage; after it, the normal chain (Overall PM/CFO -> ... -> MD) continues.
+  technicalManagerId   String?
+  technicalManagerName String?
+  techApprovedByName   String?
+  techApprovedById     String?
+  techApprovedAt       DateTime?
+
   title             String? // short summary of what is needed
   justification     String? // why it is needed
   // Material Requisition Form (QSL-A2) header fields.
@@ -954,11 +963,13 @@ model PurchaseRequest {
   @@index([docType])
   @@index([createdAt])
   @@index([requestedById])
+  @@index([technicalManagerId])
 }
 
 enum PrStatus {
   DRAFT // saved but not yet submitted for review — editable by the creator
   PENDING // legacy single-stage pending (kept for any in-flight rows) — HOD stage
+  PENDING_TM // technician request: awaiting the selected Technical Manager (first)
   PENDING_HOD // awaiting the Head of Department (a manager)
   PENDING_CFO // awaiting the Chief Finance Officer
   PENDING_MD // awaiting the Managing Director

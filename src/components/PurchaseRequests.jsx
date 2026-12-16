@@ -5,6 +5,7 @@ import PdfPreview from "./PdfPreview";
 
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
+  PENDING_TM: { label: "Awaiting Tech Manager", bg: "#fff3d6", color: "#8a6d00" },
   PENDING: { label: "Awaiting Overall PM", bg: "#fff3d6", color: "#8a6d00" },
   PENDING_HOD: { label: "Awaiting Overall PM", bg: "#fff3d6", color: "#8a6d00" },
   PENDING_CFO: { label: "Awaiting Procurement", bg: "#fdebd3", color: "#9a5a12" },
@@ -41,9 +42,12 @@ export default function PurchaseRequests({ profile }) {
   const canRaiseLpo = LPO_CREATE_ROLES.some((r) => myRoles.includes(r));
   const isAdmin = myRoles.includes("ADMIN");
   const myId = profile?.id;
-  const isPendingStage = (s) => !!PR_STAGE_ROLES[s];
-  // May the current user approve this request's current stage?
+  const isPendingStage = (s) => !!PR_STAGE_ROLES[s] || s === "PENDING_TM";
+  // May the current user approve this request's current (role-based) stage?
   const canApproveStage = (pr) => (PR_STAGE_ROLES[pr.status] || []).some((r) => myRoles.includes(r));
+  // The first "Technical Manager" check belongs to the ONE TM the technician
+  // selected (admin is a backstop) — not a role-based stage.
+  const canTechCheck = (pr) => pr.status === "PENDING_TM" && ((pr.technicalManagerId && pr.technicalManagerId === myId) || isAdmin);
 
   const load = async () => {
     setErr("");
@@ -95,6 +99,7 @@ export default function PurchaseRequests({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
+          <option value="PENDING_TM">Awaiting Tech Manager</option>
           <option value="PENDING_HOD">Awaiting Overall PM</option>
           <option value="PENDING_CFO">Awaiting Procurement</option>
           <option value="PENDING_MD">Awaiting MD</option>
@@ -132,6 +137,7 @@ export default function PurchaseRequests({ profile }) {
                       <td style={{ padding: "8px 10px" }}>
                         <div style={{ fontWeight: 700, color: INK }}>{pr.title || `${n} item${n === 1 ? "" : "s"}`}</div>
                         <div className="muted" style={{ fontSize: 11.5 }}>by {pr.requestedByName}{pr.suggestedSupplier ? ` · ${pr.suggestedSupplier}` : ""}{pr.lpoNumber ? ` · ${pr.lpoNumber}` : ""}</div>
+                        {pr.technicalManagerName ? <div className="muted" style={{ fontSize: 11.5 }}>TM check: {pr.technicalManagerName}</div> : null}
                       </td>
                       <td style={{ padding: "8px 10px", textAlign: "right", fontFamily: "var(--mono)", fontWeight: 700 }}>{pr.estTotal ? `${pr.currency} ${money(pr.estTotal)}` : "—"}</td>
                       <td style={{ padding: "8px 10px" }}>
@@ -143,6 +149,12 @@ export default function PurchaseRequests({ profile }) {
                         <a className="btn" href={`/api/purchase-requests/${pr.id}/mrf?download=1`} style={{ fontSize: 12, textDecoration: "none" }}>⬇</a>{" "}
                         {pr.status === "DRAFT" && (pr.requestedById === myId || isAdmin) ? (
                           <button className="btn btn-primary" onClick={() => doAction(pr, "submit")} style={{ fontSize: 12 }}>➤ Submit</button>
+                        ) : null}
+                        {canTechCheck(pr) ? (
+                          <>
+                            <button className="btn" onClick={() => doAction(pr, "approve")} style={{ fontSize: 12, color: PASS }}>Approve (Tech Manager)</button>{" "}
+                            <button className="btn" onClick={() => decline(pr)} style={{ fontSize: 12, color: FAIL }}>Decline</button>
+                          </>
                         ) : null}
                         {isPendingStage(pr.status) && canApproveStage(pr) ? (
                           <>
@@ -166,13 +178,15 @@ export default function PurchaseRequests({ profile }) {
         </div>
       )}
 
-      {creating && <RequestForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {creating && <RequestForm profile={profile} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
       {preview && <PdfPreview url={`/api/purchase-requests/${preview.id}/mrf`} downloadUrl={`/api/purchase-requests/${preview.id}/mrf?download=1`} title={`${preview.number} · Material Requisition Form`} onClose={() => setPreview(null)} />}
     </div>
   );
 }
 
-function RequestForm({ onClose, onSaved }) {
+function RequestForm({ profile, onClose, onSaved }) {
+  const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
+  const isTech = myRoles.includes("TECHNICIAN");
   const [title, setTitle] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectNumber, setProjectNumber] = useState("");
@@ -181,8 +195,20 @@ function RequestForm({ onClose, onSaved }) {
   const [suggestedSupplier, setSuggestedSupplier] = useState("");
   const [requiredBy, setRequiredBy] = useState("");
   const [items, setItems] = useState([emptyItem()]);
+  // Technicians nominate the Technical Manager who checks the request first.
+  const [technicalManagerId, setTechnicalManagerId] = useState("");
+  const [tms, setTms] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!isTech) return;
+    let alive = true;
+    fetch("/api/purchase-requests/technical-managers").then((r) => r.json()).then((d) => {
+      if (alive && Array.isArray(d.managers)) setTms(d.managers);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [isTech]);
 
   const setItem = (i, k, v) => setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
   const addItem = () => setItems((a) => [...a, emptyItem()]);
@@ -192,11 +218,12 @@ function RequestForm({ onClose, onSaved }) {
   const save = async (draft = false) => {
     const clean = items.filter((it) => it.description.trim());
     if (!draft && clean.length === 0) return setErr("Add at least one item you need.");
+    if (isTech && !technicalManagerId) return setErr("Select the technical manager who should check this request.");
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/purchase-requests", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ docType: "PR", title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean, draft }),
+        body: JSON.stringify({ docType: "PR", title, projectName, projectNumber, storeName, justification, suggestedSupplier, requiredBy, items: clean, draft, technicalManagerId }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -218,6 +245,16 @@ function RequestForm({ onClose, onSaved }) {
           <div><label style={lab}>Project name</label><input className="input" value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. N8 NTSA Nakuru & Kisumu" /></div>
           <div><label style={lab}>Project number</label><input className="input" value={projectNumber} onChange={(e) => setProjectNumber(e.target.value)} placeholder="If any" /></div>
           <div className="col-full"><label style={lab}>Store name (optional)</label><input className="input" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Store / stationed from" /></div>
+          {isTech ? (
+            <div className="col-full">
+              <label style={lab}>Technical manager to check <span style={{ color: "#C62828" }}>*</span></label>
+              <select className="input" value={technicalManagerId} onChange={(e) => setTechnicalManagerId(e.target.value)} required>
+                <option value="">Select the technical manager who should check this…</option>
+                {tms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>They check it first, then it goes to the Overall PM → Procurement → MD.</div>
+            </div>
+          ) : null}
           <div className="col-full"><label style={lab}>What do you need?</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Short summary, e.g. Replacement load cells for Katani" /></div>
           <div><label style={lab}>Suggested supplier (optional)</label><input className="input" value={suggestedSupplier} onChange={(e) => setSuggestedSupplier(e.target.value)} placeholder="If you know one" /></div>
           <div><label style={lab}>Needed by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>

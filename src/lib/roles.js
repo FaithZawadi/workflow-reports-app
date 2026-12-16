@@ -189,6 +189,17 @@ export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_PROC_ROLES, ..
 export const canSeeLpos = (input) => intersects(input, LPO_ROLES);
 export const canCreateLpos = (input) => intersects(input, LPO_CREATE_ROLES);
 
+// Technician-raised purchase requests / MRFs are checked FIRST by a specific
+// Technical Manager the technician selects (status PENDING_TM), before the normal
+// chain. The selector is populated from these roles; the actual approval is gated
+// on the ONE chosen person (see canTechApprovePr), not the role.
+export const PR_TECH_MANAGER_ROLES = ["TECHNICAL_MANAGER"];
+export const canBePrTechManager = (input) => intersects(input, PR_TECH_MANAGER_ROLES);
+// May this user act on THIS request's Technical-Manager stage? Only the exact TM
+// the technician selected, or an admin as a backstop.
+export const canTechApprovePr = (request, userId, input) =>
+  rolesOf(input).includes("ADMIN") || !!(request && request.technicalManagerId && userId && request.technicalManagerId === userId);
+
 // The pending status each approval role acts on, and whether a user may act on
 // the order's current stage. The PENDING_TM status value is retained for in-flight
 // orders but is now the Procurement Manager's stage.

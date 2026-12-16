@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { rolesOf, PR_CREATE_ROLES, PR_REVIEW_ROLES, canApproveDocStage } from "@/lib/roles";
+import { rolesOf, PR_CREATE_ROLES, PR_REVIEW_ROLES, canApproveDocStage, canTechApprovePr } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +27,10 @@ const MRF_FLOW = {
   PENDING_MD: { next: "APPROVED", by: "mdApprovedByName", id: "mdApprovedById", at: "mdApprovedAt", label: "Managing Director" },
 };
 const flowFor = (docType) => (docType === "MRF" ? MRF_FLOW : PR_FLOW);
-const PENDING_STAGES = ["PENDING", "PENDING_HOD", "PENDING_CFO", "PENDING_MD"];
+const PENDING_STAGES = ["PENDING", "PENDING_TM", "PENDING_HOD", "PENDING_CFO", "PENDING_MD"];
 const docLabelOf = (docType) => (docType === "MRF" ? "Material requisition" : "Purchase request");
+// The stage a technician's request moves to once their Technical Manager approves.
+const afterTechStage = (docType) => (docType === "MRF" ? "PENDING_CFO" : "PENDING_HOD");
 
 export async function GET(_req, { params }) {
   let user;
@@ -40,8 +42,19 @@ export async function GET(_req, { params }) {
   if (!canCreate(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
   const pr = await prisma.purchaseRequest.findUnique({ where: { id: params.id } });
   if (!pr) return Response.json({ error: "Request not found." }, { status: 404 });
-  // Non-reviewers may only read their own.
-  if (!canReview(user) && pr.requestedById !== user.sub) return Response.json({ error: "Not allowed." }, { status: 403 });
+  // Reviewers and the requester may read it. A Technical Manager may also read a
+  // request assigned to them or raised by a technician.
+  if (!canReview(user) && pr.requestedById !== user.sub) {
+    let allowed = false;
+    if (rolesOf(user).includes("TECHNICAL_MANAGER")) {
+      if (pr.technicalManagerId && pr.technicalManagerId === user.sub) allowed = true;
+      else if (pr.requestedById) {
+        const reqUser = await prisma.user.findUnique({ where: { id: pr.requestedById }, select: { roles: true } });
+        allowed = !!reqUser && (reqUser.roles || []).includes("TECHNICIAN");
+      }
+    }
+    if (!allowed) return Response.json({ error: "Not allowed." }, { status: 403 });
+  }
   return Response.json({ request: pr });
 }
 
@@ -73,9 +86,29 @@ export async function PATCH(req, { params }) {
   if (action === "submit") {
     if (!mine && !isAdmin) return Response.json({ error: "Only the requester or an admin can submit this draft." }, { status: 403 });
     if (pr.status !== "DRAFT") return Response.json({ error: "Only a draft can be submitted." }, { status: 400 });
-    const firstStage = pr.docType === "MRF" ? "PENDING_CFO" : "PENDING_HOD";
+    // A request with a selected Technical Manager (a technician's) is checked by
+    // that TM first; otherwise it enters the normal chain at its first stage.
+    const firstStage = pr.technicalManagerId ? "PENDING_TM" : (pr.docType === "MRF" ? "PENDING_CFO" : "PENDING_HOD");
     const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: firstStage } });
     await recordAudit({ actor: user, action: "UPDATE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} submitted for approval by ${user.name}` });
+    return Response.json({ ok: true, status: updated.status });
+  }
+
+  // Technician-request first stage: the selected Technical Manager (or admin)
+  // checks it, then it enters the normal chain.
+  if (action === "approve" && pr.status === "PENDING_TM") {
+    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: "Only the technical manager assigned to this request can check it." }, { status: 403 });
+    const next = afterTechStage(pr.docType);
+    const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: next, techApprovedByName: user.name, techApprovedById: user.sub || null, techApprovedAt: now } });
+    await recordAudit({ actor: user, action: "APPROVE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} checked by ${user.name} (Technical Manager)` });
+    return Response.json({ ok: true, status: updated.status });
+  }
+  if (action === "decline" && pr.status === "PENDING_TM") {
+    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: "Only the technical manager assigned to this request can act on it." }, { status: 403 });
+    const comment = String(body.comment || "").trim();
+    if (!comment) return Response.json({ error: "A reason is required to decline." }, { status: 400 });
+    const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: "DECLINED", reviewedByName: user.name, reviewedById: user.sub || null, reviewedAt: now, reviewComment: comment } });
+    await recordAudit({ actor: user, action: "REJECT", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} declined by ${user.name} (Technical Manager) — "${comment}"` });
     return Response.json({ ok: true, status: updated.status });
   }
 
