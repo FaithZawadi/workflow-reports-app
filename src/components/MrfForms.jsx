@@ -9,7 +9,7 @@ import PdfPreview from "./PdfPreview";
 // requests, shown here as forms.
 const STATUS_CHIP = {
   DRAFT: { label: "Draft", bg: "#eceae6", color: "#5b5750" },
-  PENDING_TM: { label: "Awaiting Tech Manager", bg: "#fff3d6", color: "#8a6d00" },
+  PENDING_TM: { label: "Awaiting manager", bg: "#fff3d6", color: "#8a6d00" },
   PENDING: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
   PENDING_HOD: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
   PENDING_CFO: { label: "Awaiting CFO", bg: "#fdebd3", color: "#9a5a12" },
@@ -100,7 +100,7 @@ export default function MrfForms({ profile }) {
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 160 }}>
           <option value="all">All statuses</option>
           <option value="DRAFT">Drafts</option>
-          <option value="PENDING_TM">Awaiting Tech Manager</option>
+          <option value="PENDING_TM">Awaiting manager</option>
           <option value="PENDING_CFO">Awaiting CFO</option>
           <option value="PENDING_MD">Awaiting MD</option>
           <option value="APPROVED">Approved</option>
@@ -140,7 +140,7 @@ export default function MrfForms({ profile }) {
                           <div className="muted" style={{ fontSize: 11.5 }}>
                             {[pr.projectNumber ? `No. ${pr.projectNumber}` : null, pr.storeName ? `Store: ${pr.storeName}` : null, `by ${pr.requestedByName}`].filter(Boolean).join(" · ")}
                           </div>
-                          {pr.technicalManagerName ? <div className="muted" style={{ fontSize: 11.5 }}>TM check: {pr.technicalManagerName}</div> : null}
+                          {pr.technicalManagerName ? <div className="muted" style={{ fontSize: 11.5 }}>Approver: {pr.technicalManagerName}</div> : null}
                           {(pr.paymentMode || pr.payeeName || pr.paymentTerms || pr.paymentAccount) && (
                             <div style={{ fontSize: 11.5, color: "#2d6a40", marginTop: 1 }}>
                               💳 {[pr.paymentMode, pr.paymentTerms, pr.payeeName, pr.paymentAccount].filter(Boolean).join(" · ")}
@@ -164,7 +164,7 @@ export default function MrfForms({ profile }) {
                             )}
                             {canTechCheck(pr) && (
                               <>
-                                <button className="btn" onClick={() => review(pr, "approve")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: PASS }}>✓ Approve (Tech Manager)</button>
+                                <button className="btn" onClick={() => review(pr, "approve")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: PASS }}>✓ Approve (Manager)</button>
                                 <button className="btn" onClick={() => review(pr, "decline")} style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap", color: FAIL }}>✕ Decline</button>
                               </>
                             )}
@@ -201,7 +201,7 @@ export default function MrfForms({ profile }) {
         </div>
       )}
 
-      {creating && <MrfCreateForm profile={profile} preparedBy={profile?.name} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {creating && <MrfCreateForm preparedBy={profile?.name} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
       {preview && <PdfPreview url={`/api/purchase-requests/${preview.id}/mrf`} downloadUrl={`/api/purchase-requests/${preview.id}/mrf?download=1`} title={`${preview.number} · Material Requisition Form`} onClose={() => setPreview(null)} />}
     </div>
   );
@@ -258,9 +258,7 @@ function FormHeaderEditor({ pr, onClose, onSaved }) {
 }
 
 // The QSL-A2 Material Requisition Form, filled in to raise a requisition.
-function MrfCreateForm({ profile, preparedBy, onClose, onSaved }) {
-  const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
-  const isTech = myRoles.includes("TECHNICIAN");
+function MrfCreateForm({ preparedBy, onClose, onSaved }) {
   const [projectName, setProjectName] = useState("");
   const [projectNumber, setProjectNumber] = useState("");
   const [storeName, setStoreName] = useState("");
@@ -272,20 +270,19 @@ function MrfCreateForm({ profile, preparedBy, onClose, onSaved }) {
   const [title, setTitle] = useState("");
   const [requiredBy, setRequiredBy] = useState("");
   const [items, setItems] = useState([emptyItem()]);
-  // Technicians nominate the Technical Manager who checks the requisition first.
+  // The requester nominates the manager who approves the requisition first.
   const [technicalManagerId, setTechnicalManagerId] = useState("");
   const [tms, setTms] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    if (!isTech) return;
     let alive = true;
     fetch("/api/purchase-requests/technical-managers").then((r) => r.json()).then((d) => {
       if (alive && Array.isArray(d.managers)) setTms(d.managers);
     }).catch(() => {});
     return () => { alive = false; };
-  }, [isTech]);
+  }, []);
 
   const setItem = (i, k, v) => setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
   const addItem = () => setItems((a) => [...a, emptyItem()]);
@@ -295,7 +292,7 @@ function MrfCreateForm({ profile, preparedBy, onClose, onSaved }) {
   const save = async (draft = false) => {
     const clean = items.filter((it) => it.description.trim());
     if (!draft && clean.length === 0) return setErr("Add at least one item to requisition.");
-    if (isTech && !technicalManagerId) return setErr("Select the technical manager who should check this requisition.");
+    if (!technicalManagerId) return setErr("Select the manager who should approve this requisition first.");
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/purchase-requests", {
@@ -323,16 +320,14 @@ function MrfCreateForm({ profile, preparedBy, onClose, onSaved }) {
           <div><label style={lab}>Store name</label><input className="input" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Store / stationed from" /></div>
           <div><label style={lab}>Checked by (optional)</label><input className="input" value={checkedByName} onChange={(e) => setCheckedByName(e.target.value)} placeholder="Name" /></div>
           <div className="col-full"><label style={lab}>Summary (optional)</label><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Short summary of what is needed" /></div>
-          {isTech ? (
-            <div className="col-full">
-              <label style={lab}>Technical manager to check <span style={{ color: "#C62828" }}>*</span></label>
-              <select className="input" value={technicalManagerId} onChange={(e) => setTechnicalManagerId(e.target.value)} required>
-                <option value="">Select the technical manager who should check this…</option>
-                {tms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-              <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>They check it first, then it goes to the CFO → MD.</div>
-            </div>
-          ) : null}
+          <div className="col-full">
+            <label style={lab}>Manager to approve first <span style={{ color: "#C62828" }}>*</span></label>
+            <select className="input" value={technicalManagerId} onChange={(e) => setTechnicalManagerId(e.target.value)} required>
+              <option value="">Select the manager who should approve this first…</option>
+              {tms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>They approve it first, then it goes to the CFO → MD.</div>
+          </div>
           <div><label style={lab}>Needed by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
           <div className="col-full" style={{ fontWeight: 800, fontSize: 12.5, color: INK, marginTop: 4 }}>Payment details</div>
           <div><label style={lab}>Payment mode</label>

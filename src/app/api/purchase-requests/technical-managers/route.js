@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { rolesOf, PR_CREATE_ROLES, PR_TECH_MANAGER_ROLES } from "@/lib/roles";
+import { rolesOf, PR_CREATE_ROLES, LINE_MANAGER_ROLES } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
 const canCreate = (user) => rolesOf(user).some((r) => PR_CREATE_ROLES.includes(r));
 
-// GET /api/purchase-requests/technical-managers — the active Technical Managers a
-// technician may pick to check their request first. Any PR/MRF creator may read it.
+// GET /api/purchase-requests/technical-managers — the active managers a requester
+// may pick to approve their PR/MRF first (all managerial roles). Any creator may read it.
 export async function GET() {
   let user;
   try {
@@ -18,7 +18,7 @@ export async function GET() {
   if (!canCreate(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
 
   const managers = await prisma.user.findMany({
-    where: { active: true, roles: { hasSome: PR_TECH_MANAGER_ROLES } },
+    where: { active: true, roles: { hasSome: LINE_MANAGER_ROLES } },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });

@@ -42,16 +42,13 @@ export async function GET(_req, { params }) {
   if (!canCreate(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
   const pr = await prisma.purchaseRequest.findUnique({ where: { id: params.id } });
   if (!pr) return Response.json({ error: "Request not found." }, { status: 404 });
-  // Reviewers and the requester may read it. A Technical Manager may also read a
-  // request assigned to them or raised by a technician.
+  // Reviewers and the requester may read it. The chosen first approver may read a
+  // form assigned to them; a Technical Manager may also read a technician-raised one.
   if (!canReview(user) && pr.requestedById !== user.sub) {
-    let allowed = false;
-    if (rolesOf(user).includes("TECHNICAL_MANAGER")) {
-      if (pr.technicalManagerId && pr.technicalManagerId === user.sub) allowed = true;
-      else if (pr.requestedById) {
-        const reqUser = await prisma.user.findUnique({ where: { id: pr.requestedById }, select: { roles: true } });
-        allowed = !!reqUser && (reqUser.roles || []).includes("TECHNICIAN");
-      }
+    let allowed = pr.technicalManagerId && pr.technicalManagerId === user.sub;
+    if (!allowed && rolesOf(user).includes("TECHNICAL_MANAGER") && pr.requestedById) {
+      const reqUser = await prisma.user.findUnique({ where: { id: pr.requestedById }, select: { roles: true } });
+      allowed = !!reqUser && (reqUser.roles || []).includes("TECHNICIAN");
     }
     if (!allowed) return Response.json({ error: "Not allowed." }, { status: 403 });
   }
@@ -94,21 +91,22 @@ export async function PATCH(req, { params }) {
     return Response.json({ ok: true, status: updated.status });
   }
 
-  // Technician-request first stage: the selected Technical Manager (or admin)
-  // checks it, then it enters the normal chain.
+  // First-approver stage: the manager the requester picked (or an admin) checks
+  // it, then it enters the normal chain (PR -> Overall PM, MRF -> CFO).
+  const firstApproverLabel = "Manager";
   if (action === "approve" && pr.status === "PENDING_TM") {
-    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: "Only the technical manager assigned to this request can check it." }, { status: 403 });
+    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: `Only the ${firstApproverLabel.toLowerCase()} assigned to check this ${docLabel.toLowerCase()} can sign it off.` }, { status: 403 });
     const next = afterTechStage(pr.docType);
     const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: next, techApprovedByName: user.name, techApprovedById: user.sub || null, techApprovedAt: now } });
-    await recordAudit({ actor: user, action: "APPROVE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} checked by ${user.name} (Technical Manager)` });
+    await recordAudit({ actor: user, action: "APPROVE", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} checked by ${user.name} (${firstApproverLabel})` });
     return Response.json({ ok: true, status: updated.status });
   }
   if (action === "decline" && pr.status === "PENDING_TM") {
-    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: "Only the technical manager assigned to this request can act on it." }, { status: 403 });
+    if (!canTechApprovePr(pr, user.sub, user)) return Response.json({ error: `Only the ${firstApproverLabel.toLowerCase()} assigned to check this ${docLabel.toLowerCase()} can act on it.` }, { status: 403 });
     const comment = String(body.comment || "").trim();
     if (!comment) return Response.json({ error: "A reason is required to decline." }, { status: 400 });
     const updated = await prisma.purchaseRequest.update({ where: { id: pr.id }, data: { status: "DECLINED", reviewedByName: user.name, reviewedById: user.sub || null, reviewedAt: now, reviewComment: comment } });
-    await recordAudit({ actor: user, action: "REJECT", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} declined by ${user.name} (Technical Manager) — "${comment}"` });
+    await recordAudit({ actor: user, action: "REJECT", entity: "PURCHASE_REQUEST", entityId: pr.number, summary: `${docLabel} ${pr.number} declined by ${user.name} (${firstApproverLabel}) — "${comment}"` });
     return Response.json({ ok: true, status: updated.status });
   }
 

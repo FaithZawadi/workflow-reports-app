@@ -22,14 +22,12 @@ export async function GET(req, { params }) {
   const request = await prisma.purchaseRequest.findUnique({ where: { id: params.id } });
   if (!request) return Response.json({ error: "Request not found." }, { status: 404 });
   if (!canReview(user) && request.requestedById !== user.sub) {
-    // A Technical Manager may also view a request assigned to them or raised by a technician.
-    let allowed = false;
-    if (rolesOf(user).includes("TECHNICAL_MANAGER")) {
-      if (request.technicalManagerId && request.technicalManagerId === user.sub) allowed = true;
-      else if (request.requestedById) {
-        const reqUser = await prisma.user.findUnique({ where: { id: request.requestedById }, select: { roles: true } });
-        allowed = !!reqUser && (reqUser.roles || []).includes("TECHNICIAN");
-      }
+    // The chosen first approver may view a form assigned to them; a Technical
+    // Manager may also view a technician-raised one.
+    let allowed = request.technicalManagerId && request.technicalManagerId === user.sub;
+    if (!allowed && rolesOf(user).includes("TECHNICAL_MANAGER") && request.requestedById) {
+      const reqUser = await prisma.user.findUnique({ where: { id: request.requestedById }, select: { roles: true } });
+      allowed = !!reqUser && (reqUser.roles || []).includes("TECHNICIAN");
     }
     if (!allowed) return Response.json({ error: "Not allowed." }, { status: 403 });
   }

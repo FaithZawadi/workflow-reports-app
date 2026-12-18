@@ -7,6 +7,11 @@
 
 export const MANAGER_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER"];
 
+// Every managerial role — the pool a form creator picks a FIRST APPROVER from
+// (petty cash and material requisitions: a chosen manager checks the form before
+// it goes to the CFO then the MD).
+export const LINE_MANAGER_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER"];
+
 // Roles allowed to open the Users tab and manage staff.
 export const USER_ADMIN_ROLES = ["ADMIN", ...MANAGER_ROLES];
 
@@ -195,6 +200,10 @@ export const canCreateLpos = (input) => intersects(input, LPO_CREATE_ROLES);
 // on the ONE chosen person (see canTechApprovePr), not the role.
 export const PR_TECH_MANAGER_ROLES = ["TECHNICAL_MANAGER"];
 export const canBePrTechManager = (input) => intersects(input, PR_TECH_MANAGER_ROLES);
+// Purchase requests AND material requisitions: EVERY form (whoever raises it) is
+// checked first by a manager the requester picks from all managerial roles, then
+// its normal chain continues (PR: Overall PM -> Procurement -> MD; MRF: CFO -> MD).
+export const canBeFirstApprover = (input) => intersects(input, LINE_MANAGER_ROLES);
 // May this user act on THIS request's Technical-Manager stage? Only the exact TM
 // the technician selected, or an admin as a backstop.
 export const canTechApprovePr = (request, userId, input) =>
@@ -267,7 +276,7 @@ export const PETTY_CREATE_ROLES = ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "SALE
 // The line-manager roles a creator may pick as the person who performs the first
 // "Checked" sign-off. This is the pool the selector is populated from; the actual
 // check is gated on the ONE chosen person (see canCheckPettyCash), not the role.
-export const PETTY_LINE_MANAGER_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER"];
+export const PETTY_LINE_MANAGER_ROLES = LINE_MANAGER_ROLES;
 export const PETTY_CHECK_ROLES = PETTY_LINE_MANAGER_ROLES;
 export const PETTY_CFO_ROLES = ["CFO", "ADMIN"];
 export const PETTY_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"];

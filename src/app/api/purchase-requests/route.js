@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { nextSerial } from "@/lib/serial";
 import { recordAudit } from "@/lib/audit";
-import { rolesOf, PR_CREATE_ROLES, PR_REVIEW_ROLES, isTechnician, canBePrTechManager } from "@/lib/roles";
+import { rolesOf, PR_CREATE_ROLES, PR_REVIEW_ROLES, canBeFirstApprover } from "@/lib/roles";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -48,20 +48,20 @@ export async function GET(req) {
   } else if (isReviewer) {
     // reviewers see all submitted requests, but a DRAFT stays private to its author
     where.AND.push({ OR: [{ status: { not: "DRAFT" } }, { requestedById: user.sub || "__none__" }] });
-  } else if (isTechMgr) {
-    // A Technical Manager sees every technician-raised request (oversight), plus
-    // the ones assigned to them and their own — but a DRAFT stays private.
-    const techUsers = await prisma.user.findMany({ where: { roles: { has: "TECHNICIAN" } }, select: { id: true } });
-    const techIds = techUsers.map((t) => t.id);
-    where.AND.push({
-      OR: [
-        { requestedById: user.sub || "__none__" },
-        { technicalManagerId: user.sub || "__none__" },
-        { AND: [{ requestedById: { in: techIds.length ? techIds : ["__none__"] } }, { status: { not: "DRAFT" } }] },
-      ],
-    });
   } else {
-    where.AND.push({ requestedById: user.sub || "__none__" }); // non-reviewers see only their own (incl. own drafts)
+    // Everyone else: their own (incl. drafts), plus anything assigned to them as
+    // the first approver (a submitted form), plus — for a Technical Manager —
+    // every technician-raised request for oversight. A DRAFT stays private.
+    const or = [
+      { requestedById: user.sub || "__none__" },
+      { AND: [{ technicalManagerId: user.sub || "__none__" }, { status: { not: "DRAFT" } }] },
+    ];
+    if (isTechMgr) {
+      const techUsers = await prisma.user.findMany({ where: { roles: { has: "TECHNICIAN" } }, select: { id: true } });
+      const techIds = techUsers.map((t) => t.id);
+      or.push({ AND: [{ requestedById: { in: techIds.length ? techIds : ["__none__"] } }, { status: { not: "DRAFT" } }] });
+    }
+    where.AND.push({ OR: or });
   }
   if (status && status !== "all") where.AND.push({ status });
   if (q) {
@@ -108,18 +108,18 @@ export async function POST(req) {
   // Document type decides the number series and the approval chain.
   const docType = body.docType === "MRF" ? "MRF" : "PR";
 
-  // A technician must nominate the Technical Manager who checks their request
-  // first (status PENDING_TM), before the normal chain. Non-technician creators
-  // keep the existing chain and don't pick a TM.
-  const creatorIsTechnician = isTechnician(user);
+  // EVERY purchase request / requisition is checked first by a manager the
+  // requester picks from all managerial roles (status PENDING_TM), then its normal
+  // chain continues (PR: Overall PM -> Procurement -> MD; MRF: CFO -> MD).
+  const noun = docType === "MRF" ? "requisition" : "request";
+  const tmId = String(body.technicalManagerId || "").trim();
   let technicalManagerId = null;
   let technicalManagerName = null;
-  if (creatorIsTechnician) {
-    const tmId = String(body.technicalManagerId || "").trim();
-    if (!tmId) return Response.json({ error: "Select the technical manager who should check this request." }, { status: 400 });
+  if (!tmId) return Response.json({ error: `Select the manager who should approve this ${noun} first.` }, { status: 400 });
+  {
     const tm = await prisma.user.findUnique({ where: { id: tmId }, select: { id: true, name: true, active: true, roles: true } });
-    if (!tm || !tm.active || !canBePrTechManager(tm)) {
-      return Response.json({ error: "Pick an active technical manager to check this request." }, { status: 400 });
+    if (!tm || !tm.active || !canBeFirstApprover(tm)) {
+      return Response.json({ error: `Pick an active manager to approve this ${noun} first.` }, { status: 400 });
     }
     technicalManagerId = tm.id;
     technicalManagerName = tm.name;
@@ -133,9 +133,8 @@ export async function POST(req) {
     return isNaN(d) ? null : d;
   };
 
-  // Submitted first stage: a technician's request goes to its selected Technical
-  // Manager (PENDING_TM); otherwise PR -> Overall PM (PENDING_HOD), MRF -> CFO.
-  const firstStage = creatorIsTechnician ? "PENDING_TM" : (docType === "MRF" ? "PENDING_CFO" : "PENDING_HOD");
+  // Submitted requests always start at their chosen first approver.
+  const firstStage = "PENDING_TM";
 
   const created = await prisma.purchaseRequest.create({
     data: {
