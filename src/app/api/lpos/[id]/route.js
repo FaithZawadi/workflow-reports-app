@@ -107,7 +107,7 @@ export async function PATCH(req, { params }) {
   if (!canEdit(user)) return Response.json({ error: "Only the Procurement Manager or an Admin can edit a purchase order." }, { status: 403 });
   if (lpo.status === "CANCELLED") return Response.json({ error: "A cancelled order can't be edited." }, { status: 400 });
   const data = {};
-  const text = ["supplierName", "supplierContact", "supplierTel", "supplierEmail", "supplierPin", "deliverTo", "paymentTerms", "supplierQuoteRef", "buyerName", "subject", "notes", "amountInWords", "conditionsRev"];
+  const text = ["supplierName", "supplierContact", "supplierTel", "supplierEmail", "supplierPin", "deliverTo", "paymentTerms", "paymentMethod", "paymentAccount", "supplierQuoteRef", "buyerName", "subject", "notes", "amountInWords", "conditionsRev"];
   for (const k of text) if (body[k] !== undefined) data[k] = String(body[k] || "").trim() || null;
   for (const k of ["deliveryDate", "requiredBy"]) {
     if (body[k] !== undefined) {

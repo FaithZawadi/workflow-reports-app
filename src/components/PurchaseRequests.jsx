@@ -27,6 +27,7 @@ const STAGE_NAME = { PENDING: "Overall PM", PENDING_HOD: "Overall PM", PENDING_C
 const PR_REVIEW_ROLES = ["OVERALL_PROJECT_MANAGER", "PROCUREMENT_MANAGER", "MANAGING_DIRECTOR", "ADMIN"];
 const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PAY_METHODS = ["Bank transfer", "RTGS / EFT", "Cheque", "M-Pesa / mobile money", "Cash", "Other"];
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", estUnitPrice: "" });
 
 export default function PurchaseRequests({ profile }) {
@@ -209,6 +210,8 @@ function RaiseLpoModal({ pr, onClose, onRaise }) {
   const [requiredBy, setRequiredBy] = useState(toInputDate(pr.requiredBy));
   const [deliveryDate, setDeliveryDate] = useState("");
   const [paymentTerms, setPaymentTerms] = useState(pr.paymentTerms || "");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentAccount, setPaymentAccount] = useState("");
   const [vatRate, setVatRate] = useState(16);
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState(() =>
@@ -243,7 +246,7 @@ function RaiseLpoModal({ pr, onClose, onRaise }) {
       await onRaise(pr, {
         supplierName: supplierName.trim(), supplierContact, supplierTel, supplierEmail, supplierPin,
         subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate,
-        paymentTerms: paymentTerms.trim(), vatRate: Number(vatRate), notes, items: clean, draft,
+        paymentTerms: paymentTerms.trim(), paymentMethod, paymentAccount, vatRate: Number(vatRate), notes, items: clean, draft,
       });
     } catch (e) { setErr(e?.message || "Could not raise the LPO."); setBusy(false); }
   };
@@ -267,6 +270,13 @@ function RaiseLpoModal({ pr, onClose, onRaise }) {
           <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Subject</label><input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="What this order is for" /></div>
           <div><label style={lab}>Deliver to</label><input className="input" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} placeholder="Default: QSL Centre, Nairobi" /></div>
           <div><label style={lab}>Payment terms <span style={{ color: "#C62828" }}>*</span></label><input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" /></div>
+          <div><label style={lab}>Payment method</label>
+            <select className="input" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+              <option value="">Select method…</option>
+              {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Payment account / payee details</label><input className="input" value={paymentAccount} onChange={(e) => setPaymentAccount(e.target.value)} placeholder="Bank, account name & no., branch / paybill / till — where to pay" /></div>
           <div><label style={lab}>Required by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
           <div><label style={lab}>Delivery date</label><input className="input" type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div>
           <div><label style={lab}>VAT %</label><input className="input" type="number" value={vatRate} onChange={(e) => setVatRate(e.target.value)} /></div>

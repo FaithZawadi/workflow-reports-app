@@ -825,6 +825,9 @@ model Lpo {
   deliveryDate     DateTime?
   requiredBy       DateTime?
   paymentTerms     String?
+  // How and where the supplier is paid.
+  paymentMethod    String? // e.g. Bank transfer, Cheque, M-Pesa, RTGS/EFT, Cash
+  paymentAccount   String? // account / payee details (bank, acc name & no., paybill/till)
   supplierQuoteRef String? // the supplier's quotation this order accepts
   buyerName        String?
 

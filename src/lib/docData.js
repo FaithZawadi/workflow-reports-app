@@ -485,6 +485,8 @@ export function lpoToDoc(lpo) {
       ["Deliver to", lpo.deliverTo || "QSL Centre, Birdi Singh Complex, Nairobi"],
       ["Delivery date", lpo.deliveryDate ? fmtDate(lpo.deliveryDate) : "—"],
       ["Payment terms", lpo.paymentTerms || "30 days from valid eTIMS invoice"],
+      ["Payment method", lpo.paymentMethod || "—"],
+      ["Payment account", lpo.paymentAccount || "—"],
       ["Your quotation", lpo.supplierQuoteRef || "—"],
       ["Buyer", lpo.buyerName || "Procurement — QSL"],
     ],

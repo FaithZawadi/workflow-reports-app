@@ -21,6 +21,7 @@ const CREATE_ROLES = ["SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MA
 // Who may edit an existing order's details (mirrors the server-side gate).
 const EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PAY_METHODS = ["Bank transfer", "RTGS / EFT", "Cheque", "M-Pesa / mobile money", "Cash", "Other"];
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", unitPrice: "" });
 
 export default function Lpos({ profile }) {
@@ -164,6 +165,8 @@ function LpoForm({ onClose, onSaved }) {
   const [requiredBy, setRequiredBy] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [paymentAccount, setPaymentAccount] = useState("");
   const [vatRate, setVatRate] = useState(16);
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState([emptyItem()]);
@@ -188,7 +191,7 @@ function LpoForm({ onClose, onSaved }) {
     try {
       const res = await fetch("/api/lpos", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ supplierName, supplierContact, supplierTel, supplierPin, subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate, paymentTerms, vatRate: Number(vatRate), notes, items: clean, ...(draft ? { status: "DRAFT" } : {}) }),
+        body: JSON.stringify({ supplierName, supplierContact, supplierTel, supplierPin, subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate, paymentTerms, paymentMethod, paymentAccount, vatRate: Number(vatRate), notes, items: clean, ...(draft ? { status: "DRAFT" } : {}) }),
       });
       const d = await res.json();
       if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
@@ -217,6 +220,13 @@ function LpoForm({ onClose, onSaved }) {
           <div><label style={lab}>Required by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
           <div><label style={lab}>Delivery date</label><input className="input" type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div>
           <div><label style={lab}>Payment terms</label><input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="Default: 30 days from valid eTIMS invoice" /></div>
+          <div><label style={lab}>Payment method</label>
+            <select className="input" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+              <option value="">Select method…</option>
+              {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Payment account / payee details</label><input className="input" value={paymentAccount} onChange={(e) => setPaymentAccount(e.target.value)} placeholder="Bank, account name & no., branch / paybill / till — where to pay" /></div>
           <div><label style={lab}>VAT %</label><input className="input" type="number" value={vatRate} onChange={(e) => setVatRate(e.target.value)} /></div>
         </div>
 
@@ -282,6 +292,7 @@ function LpoEditForm({ lpo, onClose, onSaved }) {
         supplierName: l.supplierName || "", supplierContact: l.supplierContact || "", supplierTel: l.supplierTel || "",
         supplierEmail: l.supplierEmail || "", supplierPin: l.supplierPin || "", subject: l.subject || "",
         supplierQuoteRef: l.supplierQuoteRef || "", deliverTo: l.deliverTo || "", paymentTerms: l.paymentTerms || "",
+        paymentMethod: l.paymentMethod || "", paymentAccount: l.paymentAccount || "",
         requiredBy: toInputDate(l.requiredBy), deliveryDate: toInputDate(l.deliveryDate),
         vatRate: l.vatRate != null ? l.vatRate : 16, notes: l.notes || "",
       });
@@ -345,6 +356,13 @@ function LpoEditForm({ lpo, onClose, onSaved }) {
               <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Subject</label><input className="input" value={f.subject} onChange={(e) => set("subject", e.target.value)} placeholder="What this order is for" /></div>
               <div><label style={lab}>Deliver to</label><input className="input" value={f.deliverTo} onChange={(e) => set("deliverTo", e.target.value)} placeholder="Default: QSL Centre, Nairobi" /></div>
               <div><label style={lab}>Payment terms</label><input className="input" value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" /></div>
+              <div><label style={lab}>Payment method</label>
+                <select className="input" value={f.paymentMethod} onChange={(e) => set("paymentMethod", e.target.value)}>
+                  <option value="">Select method…</option>
+                  {PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Payment account / payee details</label><input className="input" value={f.paymentAccount} onChange={(e) => set("paymentAccount", e.target.value)} placeholder="Bank, account name & no., branch / paybill / till — where to pay" /></div>
               <div><label style={lab}>Required by</label><input className="input" type="date" value={f.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} /></div>
               <div><label style={lab}>Delivery date</label><input className="input" type="date" value={f.deliveryDate} onChange={(e) => set("deliveryDate", e.target.value)} /></div>
               <div><label style={lab}>VAT %</label><input className="input" type="number" value={f.vatRate} onChange={(e) => set("vatRate", e.target.value)} /></div>

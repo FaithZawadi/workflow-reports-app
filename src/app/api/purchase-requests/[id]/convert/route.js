@@ -73,6 +73,8 @@ export async function POST(req, { params }) {
       deliveryDate: toDate(body.deliveryDate),
       requiredBy: toDate(body.requiredBy) || pr.requiredBy || null,
       paymentTerms,
+      paymentMethod: String(body.paymentMethod || "").trim() || null,
+      paymentAccount: String(body.paymentAccount || "").trim() || null,
       supplierQuoteRef: String(body.supplierQuoteRef || "").trim() || null,
       subject: String(body.subject || "").trim() || pr.title || null,
       notes: String(body.notes || "").trim() || null,
