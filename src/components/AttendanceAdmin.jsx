@@ -46,7 +46,7 @@ export default function AttendanceAdmin() {
             </button>
           ))}
         </div>
-        {tab === "log" ? <ClockLog /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : tab === "extra" ? <ExtraWorkers /> : tab === "approvals" ? <Approvals onChange={refreshPending} /> : <WagesReport />}
+        {tab === "log" ? <ClockLog canManage={canApprove} /> : tab === "report" ? <ClockingReport /> : tab === "workers" ? <Workers /> : tab === "extra" ? <ExtraWorkers /> : tab === "approvals" ? <Approvals onChange={refreshPending} /> : <WagesReport />}
       </PaperCard>
     </div>
   );
@@ -116,7 +116,7 @@ function Approvals({ onChange }) {
   );
 }
 
-function ClockLog() {
+function ClockLog({ canManage }) {
   const [from, setFrom] = useState(todayStr());
   const [to, setTo] = useState(todayStr());
   const [site, setSite] = useState("");
@@ -138,6 +138,19 @@ function ClockLog() {
     setBusy(false);
   }, [from, to, site, withPhotos]);
   useEffect(() => { load(); }, [load]);
+
+  const [delId, setDelId] = useState("");
+  const del = async (e) => {
+    const label = `${e.type === "IN" ? "clock-in" : "clock-out"} for ${e.workerName} on ${when(e.at)}`;
+    const extra = e.type === "IN" ? "\n\nThis removes the shift from the pay report. Delete its clock-out too to clear both." : "";
+    if (typeof window !== "undefined" && !window.confirm(`Delete this ${label}?${extra}`)) return;
+    setDelId(e.id);
+    try {
+      const r = await fetch(`/api/attendance/events/${e.id}`, { method: "DELETE" });
+      if (r.ok) setEvents((arr) => arr.filter((x) => x.id !== e.id));
+    } catch {}
+    setDelId("");
+  };
 
   const csvHref = `/api/attendance/events?${new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), format: "csv" })}`;
   const th = { textAlign: "left", fontSize: 11, textTransform: "uppercase", letterSpacing: 0.3, color: MUTE, padding: "6px 8px", borderBottom: "1px solid #e6e0d2", whiteSpace: "nowrap" };
@@ -162,10 +175,10 @@ function ClockLog() {
 
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
-          <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>In/Out</th><th style={th}>When</th>{withPhotos && <th style={th}>Photo</th>}<th style={th}>Location</th><th style={th}>By</th></tr></thead>
+          <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={th}>In/Out</th><th style={th}>When</th>{withPhotos && <th style={th}>Photo</th>}<th style={th}>Location</th><th style={th}>By</th>{canManage && <th style={th}></th>}</tr></thead>
           <tbody>
             {shown.length === 0 && !busy && (
-              <tr><td style={{ ...td, textAlign: "center", color: MUTE }} colSpan={withPhotos ? 7 : 6}>{q.trim() ? "No clock-ins match that casual." : "No clock-ins for this range."}</td></tr>
+              <tr><td style={{ ...td, textAlign: "center", color: MUTE }} colSpan={(withPhotos ? 7 : 6) + (canManage ? 1 : 0)}>{q.trim() ? "No clock-ins match that casual." : "No clock-ins for this range."}</td></tr>
             )}
             {shown.map((e) => (
               <tr key={e.id}>
@@ -176,6 +189,11 @@ function ClockLog() {
                 {withPhotos && <td style={td}>{e.selfie ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={e.selfie} alt="" onClick={() => setLightbox(e.selfie)} style={{ width: 38, height: 38, borderRadius: 6, objectFit: "cover", cursor: "pointer", border: "1px solid #e6e0d2" }} />) : <span style={{ color: MUTE, fontSize: 12 }}>—</span>}</td>}
                 <td style={td}>{e.lat != null ? <a href={`https://www.google.com/maps?q=${e.lat},${e.lng}`} target="_blank" rel="noreferrer" style={{ color: "#8a6d00", fontSize: 12 }}>map</a> : <span style={{ color: MUTE }}>—</span>}</td>
                 <td style={{ ...td, color: MUTE, fontSize: 12 }}>{e.byManagerName || "—"}</td>
+                {canManage && (
+                  <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
+                    <button className="btn" onClick={() => del(e)} disabled={delId === e.id} title="Delete this clock entry" style={{ fontSize: 12, color: FAIL, padding: "4px 9px" }}>{delId === e.id ? "…" : "🗑 Delete"}</button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
