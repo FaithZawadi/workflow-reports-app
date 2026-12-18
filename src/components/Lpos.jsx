@@ -17,7 +17,7 @@ const STAGE = {
   PENDING_CFO: { label: "Procurement Manager", roles: ["PROCUREMENT_MANAGER", "ADMIN"] },
   PENDING_MD: { label: "Managing Director", roles: ["MANAGING_DIRECTOR", "ADMIN"] },
 };
-const CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+const CREATE_ROLES = ["SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 // Who may edit an existing order's details (mirrors the server-side gate).
 const EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

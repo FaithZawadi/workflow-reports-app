@@ -182,7 +182,7 @@ export const canApproveInvoiceStage = (status, input) => {
 // Manager -> Managing Director. (The status values PENDING_TM/PENDING_CFO are
 // kept for in-flight orders, but the ROLE that acts on each stage is now as
 // below — only these managerial roles see Approve/Decline, never field staff.)
-export const LPO_CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+export const LPO_CREATE_ROLES = ["SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
 // Stage 1 — Overall Project Manager. Stage 2 (status PENDING_CFO) — Procurement
 // Manager. Stage 3 — Managing Director. LPO_TM_ROLES is legacy and unused.
 export const LPO_PROC_ROLES = ["OVERALL_PROJECT_MANAGER", "ADMIN"]; // stage 1
