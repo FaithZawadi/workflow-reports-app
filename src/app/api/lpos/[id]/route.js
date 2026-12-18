@@ -1,14 +1,13 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { rolesOf, LPO_ROLES, LPO_CREATE_ROLES, LPO_EDIT_ROLES, canApproveLpoStage } from "@/lib/roles";
+import { rolesOf, LPO_ROLES, LPO_CREATE_ROLES, LPO_PRE_SUBMIT_STATUSES, canEditLpo, canApproveLpoStage } from "@/lib/roles";
 import { computeInvoiceTotals } from "@/lib/invoice";
 
 export const dynamic = "force-dynamic";
 
 const canSee = (user) => rolesOf(user).some((r) => LPO_ROLES.includes(r));
 const canCreate = (user) => rolesOf(user).some((r) => LPO_CREATE_ROLES.includes(r));
-const canEdit = (user) => rolesOf(user).some((r) => LPO_EDIT_ROLES.includes(r));
 
 // The next pending stage after the current one, and the fields to stamp when the
 // current stage is approved.
@@ -102,10 +101,16 @@ export async function PATCH(req, { params }) {
   }
 
   // ---- Edits (order content) -------------------------------------------
-  // The Procurement Manager and Admin may correct an order's details at any
-  // stage except once it has been cancelled.
-  if (!canEdit(user)) return Response.json({ error: "Only the Procurement Manager or an Admin can edit a purchase order." }, { status: 403 });
+  // Before submission a draft may be edited by the project managers and sales
+  // (as well as the controllers); once submitted, only the Procurement Manager,
+  // CFO and Managing Director (or Admin). A cancelled order is never editable.
   if (lpo.status === "CANCELLED") return Response.json({ error: "A cancelled order can't be edited." }, { status: 400 });
+  if (!canEditLpo(lpo.status, user)) {
+    const submitted = !LPO_PRE_SUBMIT_STATUSES.includes(lpo.status);
+    return Response.json({ error: submitted
+      ? "Once submitted, only the Procurement Manager, CFO or Managing Director can edit this order."
+      : "You don't have permission to edit this order." }, { status: 403 });
+  }
   const data = {};
   const text = ["supplierName", "supplierContact", "supplierTel", "supplierEmail", "supplierPin", "deliverTo", "paymentTerms", "paymentMethod", "paymentAccount", "supplierQuoteRef", "buyerName", "subject", "notes", "amountInWords", "conditionsRev"];
   for (const k of text) if (body[k] !== undefined) data[k] = String(body[k] || "").trim() || null;

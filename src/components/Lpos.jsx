@@ -18,8 +18,12 @@ const STAGE = {
   PENDING_MD: { label: "Managing Director", roles: ["MANAGING_DIRECTOR", "ADMIN"] },
 };
 const CREATE_ROLES = ["SALES", "MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
-// Who may edit an existing order's details (mirrors the server-side gate).
-const EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
+// Who may edit an order's details (mirrors the server-side gate). Before
+// submission the project managers and sales may edit too; once submitted, only
+// the Procurement Manager, CFO and Managing Director (or Admin).
+const EDIT_SUBMITTED_ROLES = ["PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+const EDIT_DRAFT_ROLES = ["PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "SALES", ...EDIT_SUBMITTED_ROLES];
+const PRE_SUBMIT_STATUSES = ["DRAFT", "PENDING"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const PAY_METHODS = ["Bank transfer", "RTGS / EFT", "Cheque", "M-Pesa / mobile money", "Cash", "Other"];
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", unitPrice: "" });
@@ -47,7 +51,7 @@ export default function Lpos({ profile }) {
   const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
   const canApproveStage = (st) => (STAGE[st]?.roles || []).some((r) => myRoles.includes(r));
   const canCreate = CREATE_ROLES.some((r) => myRoles.includes(r));
-  const canEdit = EDIT_ROLES.some((r) => myRoles.includes(r));
+  const canEditLpo = (st) => (PRE_SUBMIT_STATUSES.includes(st) ? EDIT_DRAFT_ROLES : EDIT_SUBMITTED_ROLES).some((r) => myRoles.includes(r));
 
   const doAction = async (lpo, action, extra = {}) => {
     setErr("");
@@ -119,7 +123,7 @@ export default function Lpos({ profile }) {
                       <td style={{ padding: "8px 10px", color: MUTE, fontSize: 12.5 }}>{lpo.requiredBy ? new Date(lpo.requiredBy).toLocaleDateString() : "—"}</td>
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
                         <a className="btn" href={`/api/lpos/${lpo.id}/pdf`} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>PDF</a>{" "}
-                        {canEdit && lpo.status !== "CANCELLED" ? (
+                        {lpo.status !== "CANCELLED" && canEditLpo(lpo.status) ? (
                           <button className="btn" onClick={() => setEditing(lpo)} style={{ fontSize: 12, color: INK }}>Edit</button>
                         ) : null}{" "}
                         {lpo.status === "DRAFT" && canCreate ? (

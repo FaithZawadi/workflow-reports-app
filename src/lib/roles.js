@@ -193,10 +193,19 @@ export const LPO_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"]; // stage 3
 export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_PROC_ROLES, ...LPO_CFO_ROLES, ...LPO_MD_ROLES])];
 export const canSeeLpos = (input) => intersects(input, LPO_ROLES);
 export const canCreateLpos = (input) => intersects(input, LPO_CREATE_ROLES);
-// Who may edit an existing purchase order's details (supplier, where/how to pay,
-// line items). Restricted to the Procurement Manager and Admin.
-export const LPO_EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
-export const canEditLpo = (input) => intersects(input, LPO_EDIT_ROLES);
+// Who may edit a purchase order's details (supplier, where/how to pay, line
+// items) depends on the stage. BEFORE submission (while it is still a draft) the
+// project managers and sales may also edit it — typically whoever raised it.
+// ONCE SUBMITTED into the approval chain, only the Procurement Manager, CFO and
+// Managing Director (with Admin as a backstop) may correct it.
+export const LPO_EDIT_SUBMITTED_ROLES = ["PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+export const LPO_EDIT_DRAFT_ROLES = [...new Set(["PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "SALES", ...LPO_EDIT_SUBMITTED_ROLES])];
+// Statuses that count as "before submission" (still editable by the wider set).
+export const LPO_PRE_SUBMIT_STATUSES = ["DRAFT", "PENDING"];
+export const canEditLpo = (status, input) =>
+  intersects(input, LPO_PRE_SUBMIT_STATUSES.includes(status) ? LPO_EDIT_DRAFT_ROLES : LPO_EDIT_SUBMITTED_ROLES);
+// Legacy alias kept for any older import.
+export const LPO_EDIT_ROLES = LPO_EDIT_SUBMITTED_ROLES;
 
 // Technician-raised purchase requests / MRFs are checked FIRST by a specific
 // Technical Manager the technician selects (status PENDING_TM), before the normal
