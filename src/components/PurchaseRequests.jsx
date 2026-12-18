@@ -77,11 +77,11 @@ export default function PurchaseRequests({ profile }) {
     const comment = typeof window !== "undefined" ? window.prompt("Reason for declining this request:") : "";
     if (comment && comment.trim()) doAction(pr, "decline", { comment: comment.trim() });
   };
-  const raiseLpo = async (pr, paymentTerms) => {
+  const raiseLpo = async (pr, payload) => {
     setErr("");
     const res = await fetch(`/api/purchase-requests/${pr.id}/convert`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ paymentTerms }),
+      body: JSON.stringify(payload),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || "Could not raise the LPO.");
@@ -189,36 +189,118 @@ export default function PurchaseRequests({ profile }) {
   );
 }
 
-// Raising an approved request as an LPO: payment terms are required here, as on a
-// normal LPO. Other supplier/LPO details are completed on the LPO itself after.
+// Raising an approved request as an LPO: the full purchase-order details are
+// filled here, exactly as on a normal LPO (supplier, where/how to pay, line
+// items, totals). Prefilled from the request; supplier and payment are required.
+const toInputDate = (v) => {
+  if (!v) return "";
+  const d = new Date(v);
+  return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+};
 function RaiseLpoModal({ pr, onClose, onRaise }) {
+  const [supplierName, setSupplierName] = useState(pr.suggestedSupplier || "");
+  const [supplierContact, setSupplierContact] = useState("");
+  const [supplierTel, setSupplierTel] = useState("");
+  const [supplierEmail, setSupplierEmail] = useState("");
+  const [supplierPin, setSupplierPin] = useState("");
+  const [subject, setSubject] = useState(pr.title || "");
+  const [supplierQuoteRef, setSupplierQuoteRef] = useState("");
+  const [deliverTo, setDeliverTo] = useState("");
+  const [requiredBy, setRequiredBy] = useState(toInputDate(pr.requiredBy));
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [paymentTerms, setPaymentTerms] = useState(pr.paymentTerms || "");
+  const [vatRate, setVatRate] = useState(16);
+  const [notes, setNotes] = useState("");
+  const [items, setItems] = useState(() =>
+    (Array.isArray(pr.items) && pr.items.length ? pr.items : [{}]).map((it) => ({
+      description: String(it.description || ""),
+      qty: it.qty != null ? it.qty : 1,
+      unit: it.unit || "EA",
+      unitPrice: it.estUnitPrice != null ? it.estUnitPrice : (it.unitPrice != null ? it.unitPrice : ""),
+    }))
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
 
-  const submit = async () => {
-    if (!paymentTerms.trim()) return setErr("Enter the payment terms.");
+  const setItem = (i, k, v) => setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+  const addItem = () => setItems((a) => [...a, { description: "", qty: 1, unit: "EA", unitPrice: "" }]);
+  const removeItem = (i) => setItems((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
+
+  const totals = useMemo(() => {
+    const subtotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0), 0);
+    const vatAmount = subtotal * (Number(vatRate) || 0) / 100;
+    return { subtotal, vatAmount, grandTotal: subtotal + vatAmount };
+  }, [items, vatRate]);
+
+  const submit = async (draft) => {
+    if (!supplierName.trim()) return setErr("Enter the supplier.");
+    if (!paymentTerms.trim()) return setErr("Enter the payment terms (where/how to pay).");
+    const clean = items.filter((it) => String(it.description || "").trim());
+    if (clean.length === 0) return setErr("Add at least one line item.");
     setBusy(true); setErr("");
     try {
-      await onRaise(pr, paymentTerms.trim());
+      await onRaise(pr, {
+        supplierName: supplierName.trim(), supplierContact, supplierTel, supplierEmail, supplierPin,
+        subject, supplierQuoteRef, deliverTo, requiredBy, deliveryDate,
+        paymentTerms: paymentTerms.trim(), vatRate: Number(vatRate), notes, items: clean, draft,
+      });
     } catch (e) { setErr(e?.message || "Could not raise the LPO."); setBusy(false); }
   };
 
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(22,19,16,.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" }}>
-      <div onClick={(e) => e.stopPropagation()} className="card" style={{ maxWidth: 460, width: "100%", padding: 18, background: "#fff", marginTop: 40 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+      <div onClick={(e) => e.stopPropagation()} className="card" style={{ maxWidth: 760, width: "100%", padding: 18, background: "#fff", marginTop: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>Raise LPO from {pr.number}</h2>
           <button onClick={onClose} style={{ background: "none", border: 0, fontSize: 22, color: MUTE, cursor: "pointer" }}>×</button>
         </div>
-        <div className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>Payment terms are required to raise the order. You can complete the supplier and other details on the LPO afterwards.</div>
-        <label style={lab}>Payment terms <span style={{ color: "#C62828" }}>*</span></label>
-        <input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" autoFocus />
+        <div className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>Fill the purchase-order details — supplier and where/how to pay are required. Items are carried from the request and may be adjusted.</div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div><label style={lab}>Supplier <span style={{ color: "#C62828" }}>*</span></label><input className="input" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Supplier name" /></div>
+          <div><label style={lab}>Contact person</label><input className="input" value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} placeholder="Attn:" /></div>
+          <div><label style={lab}>Supplier tel.</label><input className="input" value={supplierTel} onChange={(e) => setSupplierTel(e.target.value)} placeholder="07xx xxx xxx" /></div>
+          <div><label style={lab}>Supplier email</label><input className="input" value={supplierEmail} onChange={(e) => setSupplierEmail(e.target.value)} placeholder="accounts@supplier.co.ke" /></div>
+          <div><label style={lab}>Supplier PIN</label><input className="input" value={supplierPin} onChange={(e) => setSupplierPin(e.target.value)} placeholder="KRA PIN (for eTIMS)" /></div>
+          <div><label style={lab}>Your (supplier) quotation</label><input className="input" value={supplierQuoteRef} onChange={(e) => setSupplierQuoteRef(e.target.value)} placeholder="Supplier quote ref." /></div>
+          <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Subject</label><input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="What this order is for" /></div>
+          <div><label style={lab}>Deliver to</label><input className="input" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} placeholder="Default: QSL Centre, Nairobi" /></div>
+          <div><label style={lab}>Payment terms <span style={{ color: "#C62828" }}>*</span></label><input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" /></div>
+          <div><label style={lab}>Required by</label><input className="input" type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
+          <div><label style={lab}>Delivery date</label><input className="input" type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} /></div>
+          <div><label style={lab}>VAT %</label><input className="input" type="number" value={vatRate} onChange={(e) => setVatRate(e.target.value)} /></div>
+        </div>
+
+        <label style={{ ...lab, marginTop: 14 }}>Line items</label>
+        <div style={{ display: "grid", gap: 6 }}>
+          {items.map((it, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 54px 54px 90px 24px", gap: 6, alignItems: "center" }}>
+              <input className="input" placeholder="Description" value={it.description} onChange={(e) => setItem(i, "description", e.target.value)} />
+              <input className="input" placeholder="Qty" value={it.qty} onChange={(e) => setItem(i, "qty", e.target.value)} />
+              <input className="input" placeholder="Unit" value={it.unit} onChange={(e) => setItem(i, "unit", e.target.value)} />
+              <input className="input" placeholder="Rate" value={it.unitPrice} onChange={(e) => setItem(i, "unitPrice", e.target.value)} />
+              <button onClick={() => removeItem(i)} title="Remove" style={{ background: "none", border: 0, color: FAIL, fontSize: 18, cursor: "pointer" }}>×</button>
+            </div>
+          ))}
+        </div>
+        <button className="btn" onClick={addItem} style={{ fontSize: 12.5, marginTop: 6 }}>+ Add item</button>
+
+        <div style={{ marginTop: 12, padding: 10, background: "#faf7f0", borderRadius: 8, fontSize: 13 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", color: MUTE }}><span>Subtotal</span><span style={{ fontFamily: "var(--mono)", color: INK }}>{money(totals.subtotal)}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", color: MUTE }}><span>VAT ({vatRate}%)</span><span style={{ fontFamily: "var(--mono)", color: INK }}>{money(totals.vatAmount)}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, paddingTop: 6, borderTop: "1px solid #e6dfce", fontWeight: 900, color: COAL }}>
+            <span>Order total</span><span style={{ fontFamily: "var(--mono)" }}>{pr.currency || "KES"} {money(totals.grandTotal)}</span>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 10 }}><label style={lab}>Delivery instructions (optional)</label><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Shown under the items" /></div>
+
         {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
+          <button className="btn" onClick={() => submit(true)} disabled={busy} style={{ flex: 1, fontWeight: 700 }}>{busy ? "Saving…" : "Save draft"}</button>
+          <button className="btn btn-primary" onClick={() => submit(false)} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
         </div>
       </div>
     </div>

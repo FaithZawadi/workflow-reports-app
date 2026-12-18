@@ -193,6 +193,10 @@ export const LPO_MD_ROLES = ["MANAGING_DIRECTOR", "ADMIN"]; // stage 3
 export const LPO_ROLES = [...new Set([...LPO_CREATE_ROLES, ...LPO_PROC_ROLES, ...LPO_CFO_ROLES, ...LPO_MD_ROLES])];
 export const canSeeLpos = (input) => intersects(input, LPO_ROLES);
 export const canCreateLpos = (input) => intersects(input, LPO_CREATE_ROLES);
+// Who may edit an existing purchase order's details (supplier, where/how to pay,
+// line items). Restricted to the Procurement Manager and Admin.
+export const LPO_EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
+export const canEditLpo = (input) => intersects(input, LPO_EDIT_ROLES);
 
 // Technician-raised purchase requests / MRFs are checked FIRST by a specific
 // Technical Manager the technician selects (status PENDING_TM), before the normal

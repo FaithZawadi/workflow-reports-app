@@ -17,7 +17,9 @@ const STAGE = {
   PENDING_CFO: { label: "Procurement Manager", roles: ["PROCUREMENT_MANAGER", "ADMIN"] },
   PENDING_MD: { label: "Managing Director", roles: ["MANAGING_DIRECTOR", "ADMIN"] },
 };
-const CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+const CREATE_ROLES = ["MANAGER", "PROJECT_MANAGER", "OVERALL_PROJECT_MANAGER", "TECHNICAL_MANAGER", "PROCUREMENT_MANAGER", "CFO", "MANAGING_DIRECTOR", "ADMIN"];
+// Who may edit an existing order's details (mirrors the server-side gate).
+const EDIT_ROLES = ["PROCUREMENT_MANAGER", "ADMIN"];
 const money = (n) => Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const emptyItem = () => ({ description: "", qty: 1, unit: "EA", unitPrice: "" });
 
@@ -27,6 +29,7 @@ export default function Lpos({ profile }) {
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null); // lpo row being edited
 
   const load = async () => {
     setErr("");
@@ -43,6 +46,7 @@ export default function Lpos({ profile }) {
   const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
   const canApproveStage = (st) => (STAGE[st]?.roles || []).some((r) => myRoles.includes(r));
   const canCreate = CREATE_ROLES.some((r) => myRoles.includes(r));
+  const canEdit = EDIT_ROLES.some((r) => myRoles.includes(r));
 
   const doAction = async (lpo, action, extra = {}) => {
     setErr("");
@@ -114,6 +118,9 @@ export default function Lpos({ profile }) {
                       <td style={{ padding: "8px 10px", color: MUTE, fontSize: 12.5 }}>{lpo.requiredBy ? new Date(lpo.requiredBy).toLocaleDateString() : "—"}</td>
                       <td style={{ padding: "8px 10px", whiteSpace: "nowrap", textAlign: "right" }}>
                         <a className="btn" href={`/api/lpos/${lpo.id}/pdf`} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "none" }}>PDF</a>{" "}
+                        {canEdit && lpo.status !== "CANCELLED" ? (
+                          <button className="btn" onClick={() => setEditing(lpo)} style={{ fontSize: 12, color: INK }}>Edit</button>
+                        ) : null}{" "}
                         {lpo.status === "DRAFT" && canCreate ? (
                           <button className="btn" onClick={() => doAction(lpo, "submit")} style={{ fontSize: 12, color: PASS }}>Submit</button>
                         ) : null}
@@ -141,6 +148,7 @@ export default function Lpos({ profile }) {
       )}
 
       {creating && <LpoForm profile={profile} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
+      {editing && <LpoEditForm lpo={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
 }
@@ -242,6 +250,137 @@ function LpoForm({ onClose, onSaved }) {
           <button className="btn" onClick={() => save(true)} disabled={busy} style={{ flex: 1, fontWeight: 700 }}>{busy ? "Saving…" : "Save draft"}</button>
           <button className="btn btn-primary" onClick={() => save(false)} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const toInputDate = (v) => {
+  if (!v) return "";
+  const d = new Date(v);
+  return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+};
+
+// Edit an existing purchase order (Procurement Manager / Admin). Loads the full
+// order, lets the details and line items be corrected, and PATCHes the changes.
+function LpoEditForm({ lpo, onClose, onSaved }) {
+  const [loaded, setLoaded] = useState(false);
+  const [f, setF] = useState(null);
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const res = await fetch(`/api/lpos/${lpo.id}`);
+      const d = await res.json().catch(() => ({}));
+      if (!alive) return;
+      if (!res.ok || !d.lpo) { setErr(d.error || "Could not load the order."); setLoaded(true); return; }
+      const l = d.lpo;
+      setF({
+        supplierName: l.supplierName || "", supplierContact: l.supplierContact || "", supplierTel: l.supplierTel || "",
+        supplierEmail: l.supplierEmail || "", supplierPin: l.supplierPin || "", subject: l.subject || "",
+        supplierQuoteRef: l.supplierQuoteRef || "", deliverTo: l.deliverTo || "", paymentTerms: l.paymentTerms || "",
+        requiredBy: toInputDate(l.requiredBy), deliveryDate: toInputDate(l.deliveryDate),
+        vatRate: l.vatRate != null ? l.vatRate : 16, notes: l.notes || "",
+      });
+      setItems((Array.isArray(l.items) && l.items.length ? l.items : [{ description: "", qty: 1, unit: "EA", unitPrice: "" }])
+        .map((it) => ({ description: it.description || "", qty: it.qty != null ? it.qty : 1, unit: it.unit || "EA", unitPrice: it.unitPrice != null ? it.unitPrice : "" })));
+      setLoaded(true);
+    })();
+    return () => { alive = false; };
+  }, [lpo.id]);
+
+  const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
+  const setItem = (i, k, v) => setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+  const addItem = () => setItems((a) => [...a, { description: "", qty: 1, unit: "EA", unitPrice: "" }]);
+  const removeItem = (i) => setItems((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
+
+  const totals = useMemo(() => {
+    const subtotal = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0), 0);
+    const vat = subtotal * (Number(f?.vatRate) || 0) / 100;
+    return { subtotal, vatAmount: vat, grandTotal: subtotal + vat };
+  }, [items, f]);
+
+  const save = async () => {
+    if (!f.supplierName.trim()) return setErr("Enter the supplier.");
+    const clean = items.filter((it) => String(it.description || "").trim());
+    if (clean.length === 0) return setErr("Add at least one line item.");
+    setBusy(true); setErr("");
+    try {
+      const res = await fetch(`/api/lpos/${lpo.id}`, {
+        method: "PATCH", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...f, vatRate: Number(f.vatRate), items: clean }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(d.error || "Could not save."); setBusy(false); return; }
+      onSaved();
+    } catch { setErr("Network problem — try again."); setBusy(false); }
+  };
+
+  const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(22,19,16,.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} className="card" style={{ maxWidth: 760, width: "100%", padding: 18, background: "#fff", marginTop: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Edit {lpo.number}</h2>
+          <button onClick={onClose} style={{ background: "none", border: 0, fontSize: 22, color: MUTE, cursor: "pointer" }}>×</button>
+        </div>
+
+        {!loaded ? (
+          <div className="muted">Loading…</div>
+        ) : !f ? (
+          <div className="err">{err || "Could not load the order."}</div>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div><label style={lab}>Supplier</label><input className="input" value={f.supplierName} onChange={(e) => set("supplierName", e.target.value)} placeholder="Supplier name" /></div>
+              <div><label style={lab}>Contact person</label><input className="input" value={f.supplierContact} onChange={(e) => set("supplierContact", e.target.value)} placeholder="Attn:" /></div>
+              <div><label style={lab}>Supplier tel.</label><input className="input" value={f.supplierTel} onChange={(e) => set("supplierTel", e.target.value)} placeholder="07xx xxx xxx" /></div>
+              <div><label style={lab}>Supplier email</label><input className="input" value={f.supplierEmail} onChange={(e) => set("supplierEmail", e.target.value)} placeholder="accounts@supplier.co.ke" /></div>
+              <div><label style={lab}>Supplier PIN</label><input className="input" value={f.supplierPin} onChange={(e) => set("supplierPin", e.target.value)} placeholder="KRA PIN (for eTIMS)" /></div>
+              <div><label style={lab}>Your (supplier) quotation</label><input className="input" value={f.supplierQuoteRef} onChange={(e) => set("supplierQuoteRef", e.target.value)} placeholder="Supplier quote ref." /></div>
+              <div style={{ gridColumn: "1 / -1" }}><label style={lab}>Subject</label><input className="input" value={f.subject} onChange={(e) => set("subject", e.target.value)} placeholder="What this order is for" /></div>
+              <div><label style={lab}>Deliver to</label><input className="input" value={f.deliverTo} onChange={(e) => set("deliverTo", e.target.value)} placeholder="Default: QSL Centre, Nairobi" /></div>
+              <div><label style={lab}>Payment terms</label><input className="input" value={f.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" /></div>
+              <div><label style={lab}>Required by</label><input className="input" type="date" value={f.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} /></div>
+              <div><label style={lab}>Delivery date</label><input className="input" type="date" value={f.deliveryDate} onChange={(e) => set("deliveryDate", e.target.value)} /></div>
+              <div><label style={lab}>VAT %</label><input className="input" type="number" value={f.vatRate} onChange={(e) => set("vatRate", e.target.value)} /></div>
+            </div>
+
+            <label style={{ ...lab, marginTop: 14 }}>Line items</label>
+            <div style={{ display: "grid", gap: 6 }}>
+              {items.map((it, i) => (
+                <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 54px 54px 90px 24px", gap: 6, alignItems: "center" }}>
+                  <input className="input" placeholder="Description" value={it.description} onChange={(e) => setItem(i, "description", e.target.value)} />
+                  <input className="input" placeholder="Qty" value={it.qty} onChange={(e) => setItem(i, "qty", e.target.value)} />
+                  <input className="input" placeholder="Unit" value={it.unit} onChange={(e) => setItem(i, "unit", e.target.value)} />
+                  <input className="input" placeholder="Rate" value={it.unitPrice} onChange={(e) => setItem(i, "unitPrice", e.target.value)} />
+                  <button onClick={() => removeItem(i)} title="Remove" style={{ background: "none", border: 0, color: FAIL, fontSize: 18, cursor: "pointer" }}>×</button>
+                </div>
+              ))}
+            </div>
+            <button className="btn" onClick={addItem} style={{ fontSize: 12.5, marginTop: 6 }}>+ Add item</button>
+
+            <div style={{ marginTop: 12, padding: 10, background: "#faf7f0", borderRadius: 8, fontSize: 13 }}>
+              <Row k="Subtotal" v={money(totals.subtotal)} />
+              <Row k={`VAT (${f.vatRate}%)`} v={money(totals.vatAmount)} />
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, paddingTop: 6, borderTop: "1px solid #e6dfce", fontWeight: 900, color: COAL }}>
+                <span>Order total</span><span style={{ fontFamily: "var(--mono)" }}>{lpo.currency || "KES"} {money(totals.grandTotal)}</span>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 10 }}><label style={lab}>Delivery instructions (optional)</label><input className="input" value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Shown under the items" /></div>
+
+            {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
+            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+              <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
+              <button className="btn btn-primary" onClick={save} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Saving…" : "Save changes"}</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { rolesOf, LPO_ROLES, LPO_CREATE_ROLES, canApproveLpoStage } from "@/lib/roles";
+import { rolesOf, LPO_ROLES, LPO_CREATE_ROLES, LPO_EDIT_ROLES, canApproveLpoStage } from "@/lib/roles";
 import { computeInvoiceTotals } from "@/lib/invoice";
 
 export const dynamic = "force-dynamic";
 
 const canSee = (user) => rolesOf(user).some((r) => LPO_ROLES.includes(r));
 const canCreate = (user) => rolesOf(user).some((r) => LPO_CREATE_ROLES.includes(r));
+const canEdit = (user) => rolesOf(user).some((r) => LPO_EDIT_ROLES.includes(r));
 
 // The next pending stage after the current one, and the fields to stamp when the
 // current stage is approved.
@@ -100,8 +101,11 @@ export async function PATCH(req, { params }) {
     return Response.json({ ok: true, status: updated.status });
   }
 
-  // ---- Edits (draft content) -------------------------------------------
-  if (!canCreate(user)) return Response.json({ error: "Not allowed." }, { status: 403 });
+  // ---- Edits (order content) -------------------------------------------
+  // The Procurement Manager and Admin may correct an order's details at any
+  // stage except once it has been cancelled.
+  if (!canEdit(user)) return Response.json({ error: "Only the Procurement Manager or an Admin can edit a purchase order." }, { status: 403 });
+  if (lpo.status === "CANCELLED") return Response.json({ error: "A cancelled order can't be edited." }, { status: 400 });
   const data = {};
   const text = ["supplierName", "supplierContact", "supplierTel", "supplierEmail", "supplierPin", "deliverTo", "paymentTerms", "supplierQuoteRef", "buyerName", "subject", "notes", "amountInWords", "conditionsRev"];
   for (const k of text) if (body[k] !== undefined) data[k] = String(body[k] || "").trim() || null;
