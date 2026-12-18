@@ -36,6 +36,7 @@ export default function PurchaseRequests({ profile }) {
   const [err, setErr] = useState("");
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null); // pr whose MRF PDF is being previewed
+  const [raising, setRaising] = useState(null); // approved pr being raised as an LPO
 
   const myRoles = (profile?.roles && profile.roles.length ? profile.roles : [profile?.role]).filter(Boolean);
   const canReview = PR_REVIEW_ROLES.some((r) => myRoles.includes(r));
@@ -76,11 +77,14 @@ export default function PurchaseRequests({ profile }) {
     const comment = typeof window !== "undefined" ? window.prompt("Reason for declining this request:") : "";
     if (comment && comment.trim()) doAction(pr, "decline", { comment: comment.trim() });
   };
-  const raiseLpo = async (pr) => {
+  const raiseLpo = async (pr, paymentTerms) => {
     setErr("");
-    const res = await fetch(`/api/purchase-requests/${pr.id}/convert`, { method: "POST" });
+    const res = await fetch(`/api/purchase-requests/${pr.id}/convert`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ paymentTerms }),
+    });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) return setErr(d.error || "Could not raise the LPO.");
+    if (!res.ok) throw new Error(d.error || "Could not raise the LPO.");
     if (typeof window !== "undefined") window.location.href = "/lpos";
   };
 
@@ -163,7 +167,7 @@ export default function PurchaseRequests({ profile }) {
                           </>
                         ) : null}
                         {pr.status === "APPROVED" && canRaiseLpo ? (
-                          <button className="btn btn-primary" onClick={() => raiseLpo(pr)} style={{ fontSize: 12 }}>Raise LPO</button>
+                          <button className="btn btn-primary" onClick={() => setRaising(pr)} style={{ fontSize: 12 }}>Raise LPO</button>
                         ) : null}
                         {isPendingStage(pr.status) && (pr.requestedById === myId) ? (
                           <button className="btn" onClick={() => doAction(pr, "cancel")} style={{ fontSize: 12, color: WAIT }}>Cancel</button>
@@ -178,8 +182,45 @@ export default function PurchaseRequests({ profile }) {
         </div>
       )}
 
+      {raising && <RaiseLpoModal pr={raising} onClose={() => setRaising(null)} onRaise={raiseLpo} />}
       {creating && <RequestForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
       {preview && <PdfPreview url={`/api/purchase-requests/${preview.id}/mrf`} downloadUrl={`/api/purchase-requests/${preview.id}/mrf?download=1`} title={`${preview.number} · Material Requisition Form`} onClose={() => setPreview(null)} />}
+    </div>
+  );
+}
+
+// Raising an approved request as an LPO: payment terms are required here, as on a
+// normal LPO. Other supplier/LPO details are completed on the LPO itself after.
+function RaiseLpoModal({ pr, onClose, onRaise }) {
+  const [paymentTerms, setPaymentTerms] = useState(pr.paymentTerms || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const lab = { fontSize: 11, fontWeight: 700, color: MUTE, textTransform: "uppercase", letterSpacing: ".03em", marginBottom: 3, display: "block" };
+
+  const submit = async () => {
+    if (!paymentTerms.trim()) return setErr("Enter the payment terms.");
+    setBusy(true); setErr("");
+    try {
+      await onRaise(pr, paymentTerms.trim());
+    } catch (e) { setErr(e?.message || "Could not raise the LPO."); setBusy(false); }
+  };
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(22,19,16,.55)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" }}>
+      <div onClick={(e) => e.stopPropagation()} className="card" style={{ maxWidth: 460, width: "100%", padding: 18, background: "#fff", marginTop: 40 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Raise LPO from {pr.number}</h2>
+          <button onClick={onClose} style={{ background: "none", border: 0, fontSize: 22, color: MUTE, cursor: "pointer" }}>×</button>
+        </div>
+        <div className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>Payment terms are required to raise the order. You can complete the supplier and other details on the LPO afterwards.</div>
+        <label style={lab}>Payment terms <span style={{ color: "#C62828" }}>*</span></label>
+        <input className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="e.g. 30 days from valid eTIMS invoice" autoFocus />
+        {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+          <button className="btn" onClick={onClose} disabled={busy} style={{ flex: 1 }}>Cancel</button>
+          <button className="btn btn-primary" onClick={submit} disabled={busy} style={{ flex: 2, fontWeight: 800 }}>{busy ? "Raising…" : "Raise LPO"}</button>
+        </div>
+      </div>
     </div>
   );
 }

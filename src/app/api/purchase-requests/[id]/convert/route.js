@@ -11,9 +11,10 @@ export const dynamic = "force-dynamic";
 const canCreateLpo = (user) => rolesOf(user).some((r) => LPO_CREATE_ROLES.includes(r));
 
 // POST /api/purchase-requests/[id]/convert — raise a DRAFT LPO from an approved
-// purchase request, pre-filled with its items and suggested supplier. The
-// manager then completes the supplier details and submits it for approval.
-export async function POST(_req, { params }) {
+// purchase request, pre-filled with its items and suggested supplier. Payment
+// terms must be supplied here (as on a normal LPO). The manager then completes
+// the supplier details and submits it for approval.
+export async function POST(req, { params }) {
   let user;
   try {
     user = await requireUser();
@@ -21,6 +22,10 @@ export async function POST(_req, { params }) {
     return res;
   }
   if (!canCreateLpo(user)) return Response.json({ error: "Only managers, the CFO or the MD can raise an LPO." }, { status: 403 });
+
+  const body = await req.json().catch(() => ({}));
+  const paymentTerms = String(body.paymentTerms || "").trim();
+  if (!paymentTerms) return Response.json({ error: "Enter the payment terms before raising this as an LPO." }, { status: 400 });
 
   const pr = await prisma.purchaseRequest.findUnique({ where: { id: params.id } });
   if (!pr) return Response.json({ error: "Request not found." }, { status: 404 });
@@ -45,6 +50,7 @@ export async function POST(_req, { params }) {
       supplierName: pr.suggestedSupplier || "Supplier — to be set",
       subject: pr.title || null,
       requiredBy: pr.requiredBy || null,
+      paymentTerms,
       items,
       vatRate,
       subtotal,
