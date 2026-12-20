@@ -9,5 +9,5 @@ export default async function MrfPage() {
   const claims = await getCurrentUser();
   if (!claims) redirect("/login");
   if (!canSeePurchaseRequests(claims)) redirect("/overview");
-  return <MrfForms profile={{ role: claims.role, roles: claims.roles, name: claims.name }} />;
+  return <MrfForms profile={{ id: claims.sub, role: claims.role, roles: claims.roles, name: claims.name }} />;
 }

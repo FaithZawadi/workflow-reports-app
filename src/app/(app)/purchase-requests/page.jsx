@@ -9,5 +9,5 @@ export default async function PurchaseRequestsPage() {
   const claims = await getCurrentUser();
   if (!claims) redirect("/login");
   if (!canSeePurchaseRequests(claims)) redirect("/dashboard");
-  return <PurchaseRequests profile={{ role: claims.role, roles: claims.roles, name: claims.name }} />;
+  return <PurchaseRequests profile={{ id: claims.sub, role: claims.role, roles: claims.roles, name: claims.name }} />;
 }
