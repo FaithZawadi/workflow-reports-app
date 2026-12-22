@@ -27,6 +27,29 @@ async function getChromium() {
   return _chromium;
 }
 
+// Resolve a usable Chromium executable. Prefer an explicit env var WHEN it points
+// to a file that exists; otherwise probe the common install locations across
+// distros so the same build works on Alpine (chromium-browser), Debian/Ubuntu
+// (chromium / google-chrome), snap, and Playwright's own bundled browser. Returns
+// undefined when nothing is found, letting Playwright use its bundled browser.
+function resolveChromiumPath() {
+  const fromEnv = process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
+  const candidates = [
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/lib/chromium/chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/snap/bin/chromium",
+    "/opt/pw-browsers/chromium",
+  ];
+  for (const c of candidates) {
+    try { if (fs.existsSync(c)) return c; } catch { /* ignore */ }
+  }
+  return undefined; // fall back to Playwright's bundled browser
+}
+
 function readTemplate(name) {
   const candidates = [
     path.join(process.cwd(), "public", "doc-templates", `${name}.html`),
@@ -52,11 +75,20 @@ export async function renderHtmlPdf(name, data = {}) {
   html = html.replace("<script>", inject + "<script>");
 
   const chromium = await getChromium();
-  const execPath = process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
-  const browser = await chromium.launch({
-    ...(execPath ? { executablePath: execPath } : {}),
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
+  const execPath = resolveChromiumPath();
+  let browser;
+  try {
+    browser = await chromium.launch({
+      ...(execPath ? { executablePath: execPath } : {}),
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+  } catch (e) {
+    // Make the real cause obvious in the server logs instead of a bare 500.
+    throw new Error(
+      `Could not launch Chromium for PDF rendering (tried executablePath=${execPath || "<playwright bundled>"}; ` +
+      `set CHROMIUM_PATH to the installed Chromium, or install one). Original: ${e.message}`
+    );
+  }
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle" });
