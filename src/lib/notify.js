@@ -41,3 +41,19 @@ export async function oversight() {
     return { ids: [], emails: [] };
   }
 }
+
+// The reporting managers who should see report activity (attention alerts and
+// approved reports): Manager, Project Manager, Technical Manager. Admins are
+// deliberately excluded here — admins are only looped in for approvals, not for
+// every report notification.
+export async function reportManagers() {
+  try {
+    const users = await prisma.user.findMany({
+      where: { active: true, roles: { hasSome: ["MANAGER", "PROJECT_MANAGER", "TECHNICAL_MANAGER"] } },
+      select: { id: true, email: true },
+    });
+    return { ids: users.map((u) => u.id), emails: users.map((u) => u.email).filter(Boolean) };
+  } catch {
+    return { ids: [], emails: [] };
+  }
+}

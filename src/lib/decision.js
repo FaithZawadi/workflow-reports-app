@@ -2,7 +2,7 @@ import { prisma } from "./db";
 import { sendMail, approvalRequestEmail, decisionEmail, reviewRequestEmail } from "./email";
 import { createApprovalLinks } from "./approvalToken";
 import { recordAudit } from "./audit";
-import { notifyEmails, notifyUsers, oversight } from "./notify";
+import { notifyEmails, notifyUsers, oversight, reportManagers } from "./notify";
 
 // Apply an approve/reject decision to a report at a given stage. Shared by the
 // in-app decision route (a signed-in reviewer) and the one-click email approval
@@ -91,6 +91,28 @@ export async function applyDecision({ report, stage, decision, comment, actor })
           body: `${word === "APPROVED" ? "Fully approved" : "Rejected"} by ${actor.name}${comment ? ` — "${comment}"` : ""}`,
           link: `/reports/${updated.serial}`,
         });
+    }
+
+    // A fully approved report is shared with the reporting managers (PM / TM /
+    // Manager) so they see the completed, client-approved work — in-app + email.
+    if (nextStatus === "APPROVED") {
+      try {
+        const mgrs = await reportManagers();
+        const toExclude = new Set([actor.sub, full?.authorId].filter(Boolean));
+        const ids = mgrs.ids.filter((id) => !toExclude.has(id));
+        if (ids.length)
+          await notifyUsers(ids, {
+            type: "DECISION",
+            title: `Report approved · ${updated.serial}`,
+            body: `${updated.templateName} — ${updated.clientName}${updated.site ? " - " + updated.site : ""} is fully approved.`,
+            link: `/reports/${updated.serial}`,
+          });
+        const emails = (mgrs.emails || []).filter(Boolean);
+        if (emails.length)
+          await sendMail(decisionEmail(updated, emails.join(", "), "APPROVED", actor.name, comment));
+      } catch {
+        /* best-effort */
+      }
     }
   }
 

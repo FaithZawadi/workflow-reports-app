@@ -12,7 +12,7 @@ import { isValidImageUpload, MAX_IMAGE_BYTES, isValidPdfUpload, MAX_PDF_BYTES, d
 import { evalGeofence } from "@/lib/geofence";
 import { getSettings } from "@/lib/settings";
 import { FILER_ROLES, rolesOf, canApproveClients } from "@/lib/roles";
-import { notifyEmails, notifyUsers, oversight } from "@/lib/notify";
+import { notifyEmails, notifyUsers, reportManagers } from "@/lib/notify";
 import { notifyApprovers } from "@/lib/approvals";
 
 const isEmail = (v) => /\S+@\S+\.\S+/.test(v || "");
@@ -444,7 +444,7 @@ export async function POST(req) {
   });
 
   // System / equipment failure alert — flag over-limit weekly tests, any items
-  // marked for attention, and breakdown reports to management + oversight.
+  // marked for attention, and breakdown reports to the reporting managers.
   const reasons = [];
   if (tpl.code === "WB02" && data.weekly && data.weekly.pass === false) reasons.push("Weekly accuracy test OVER LIMIT");
   const flagged = Object.values(data.checks || {}).filter((v) => v && v.state && !["ok", "pass", "na"].includes(v.state)).length;
@@ -452,20 +452,15 @@ export async function POST(req) {
   if (tpl.code === "WB05") reasons.push("Breakdown / corrective service logged");
 
   if (reasons.length) {
-    const ov = await oversight();
-    const mgmtEmails = [report.managerEmail].filter(isEmail);
-    const emailTo = [...new Set([...mgmtEmails, ...ov.emails])].filter(isEmail);
+    // Attention alerts go to the reporting managers (PM / TM / Manager), not to
+    // admins — admins are only emailed for approvals.
+    const mgrs = await reportManagers();
+    const emailTo = [...new Set([...mgrs.emails])].filter(isEmail);
     if (emailTo.length) await sendMail(failureAlertEmail(emailTo.join(", "), report, reasons));
-    await notifyUsers(ov.ids, {
+    await notifyUsers(mgrs.ids, {
       type: "FAILURE",
       title: `Attention needed · ${report.serial}`,
       body: `${reasons.join("; ")} — ${report.clientName}`,
-      link: `/reports/${report.serial}`,
-    });
-    await notifyEmails(mgmtEmails, {
-      type: "FAILURE",
-      title: `Attention needed · ${report.serial}`,
-      body: reasons.join("; "),
       link: `/reports/${report.serial}`,
     });
   }
