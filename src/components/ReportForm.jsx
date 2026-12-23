@@ -93,6 +93,16 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
   const [nsName, setNsName] = useState("");
   const [nsBusy, setNsBusy] = useState(false);
   const [nsErr, setNsErr] = useState("");
+  // The chosen client's APPROVED reviewing contacts (supervisors + manager),
+  // offered as pick-lists. Typing a new email still works and registers it.
+  const [clientContacts, setClientContacts] = useState([]);
+  const [addingContact, setAddingContact] = useState(false);
+  const [ncKind, setNcKind] = useState("SUPERVISOR");
+  const [ncName, setNcName] = useState("");
+  const [ncEmail, setNcEmail] = useState("");
+  const [ncPhone, setNcPhone] = useState("");
+  const [ncBusy, setNcBusy] = useState(false);
+  const [ncErr, setNcErr] = useState("");
 
   // Validate the routing, then open the review dialog so the filer can re-read
   // everything before it is sent.
@@ -130,6 +140,18 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
       .then((d) => setSites(d.sites || []))
       .catch(() => {});
   }, []);
+
+  // Load the chosen client's approved reviewing contacts for the pick-lists.
+  useEffect(() => {
+    const cid = (clients.find((c) => (c.name || "").trim().toLowerCase() === clientName.trim().toLowerCase()) || {}).id;
+    if (!cid) { setClientContacts([]); return; }
+    let live = true;
+    fetch(`/api/client-contacts?clientId=${encodeURIComponent(cid)}&status=APPROVED`)
+      .then((r) => r.json())
+      .then((d) => { if (live) setClientContacts(d.contacts || []); })
+      .catch(() => { if (live) setClientContacts([]); });
+    return () => { live = false; };
+  }, [clientName, clients]);
 
   // When a template is chosen, offer any saved draft for it (new reports only).
   useEffect(() => {
@@ -228,6 +250,42 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
       setNsErr("Network problem — try again.");
     }
     setNsBusy(false);
+  };
+
+  // The chosen client's approved contacts, split by role, for the pick-lists.
+  const supervisorContacts = clientContacts.filter((c) => c.kind === "SUPERVISOR").map((c) => ({ id: c.id, name: c.name, email: c.email }));
+  const managerContacts = clientContacts.filter((c) => c.kind === "MANAGER");
+
+  // Register a NEW client contact (supervisor/manager) inline while filing. It
+  // goes for approval (unless the filer may approve) but is usable immediately.
+  const addClientContact = async () => {
+    const name = ncName.trim();
+    const email = ncEmail.trim().toLowerCase();
+    if (!selectedClientId) return setNcErr("Pick the client first.");
+    if (!name) return setNcErr("Enter the contact's name.");
+    if (!/\S+@\S+\.\S+/.test(email)) return setNcErr("Enter a valid email.");
+    setNcBusy(true);
+    setNcErr("");
+    try {
+      const res = await fetch("/api/client-contacts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clientId: selectedClientId, kind: ncKind, name, email, phone: ncPhone.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok) { setNcErr(d.error || "Could not add the contact."); setNcBusy(false); return; }
+      const c = d.contact;
+      // Show it in the pick-list and select it on this report right away.
+      setClientContacts((cs) => (cs.some((x) => x.id === c.id) ? cs : [...cs, c]));
+      if (c.kind === "SUPERVISOR") setSupervisorEmails((v) => (v.includes(c.email) ? v : [...v, c.email]));
+      else setManagerEmail(c.email);
+      setAddingContact(false);
+      setNcName(""); setNcEmail(""); setNcPhone("");
+      if (c.approvalStatus === "PENDING") setMsg("New contact submitted for approval — you can still use it on this report.");
+    } catch {
+      setNcErr("Network problem — try again.");
+    }
+    setNcBusy(false);
   };
 
   // Site options for the chosen client: registered sites PLUS the sites (branches)
@@ -441,8 +499,8 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
     );
   }
 
-  const stage1Label = "Client supervisor email(s) — optional, any one reviews first";
-  const stage1People = reviewerManagers;
+  const stage1Label = "Client supervisor — optional, any one reviews first";
+  const managerPicked = managerContacts.some((c) => c.email.toLowerCase() === managerEmail.trim().toLowerCase());
   const approvalPanel = (
     <div className="card" style={{ borderColor: GOLD, padding: 16 }}>
       <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: 13, color: INK }}>Approval route</div>
@@ -454,17 +512,69 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
         {clientName ? " · " + clientName : ""}
         {site ? " - " + site : ""}
       </div>
+      {!selectedClientId && (
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Choose the client above to see its registered supervisors and managers.</div>
+      )}
       <MultiReviewerPicker
         label={stage1Label}
-        people={stage1People}
+        people={supervisorContacts}
         value={supervisorEmails}
         onChange={setSupervisorEmails}
         placeholder="supervisor@client.com"
+        optionLabel="— add a registered client supervisor —"
+        note="Pick a registered supervisor, or type a new email (it is sent for approval). Any one of them reviews first."
       />
       <label className="field" style={{ marginTop: 10 }}>
-        <span className="label">Client manager email — required (final client approval)</span>
-        <input className="input" type="email" value={managerEmail} placeholder="manager@client.com" onChange={(e) => setManagerEmail(e.target.value)} />
+        <span className="label">Client manager — required (final client approval)</span>
+        {managerContacts.length > 0 && (
+          <select
+            className="input"
+            value={managerPicked ? managerEmail : ""}
+            onChange={(e) => setManagerEmail(e.target.value)}
+            style={{ marginBottom: 6 }}
+          >
+            <option value="">— choose a registered client manager —</option>
+            {managerContacts.map((c) => <option key={c.id} value={c.email}>{c.name} ({c.email})</option>)}
+          </select>
+        )}
+        <input className="input" type="email" value={managerEmail} placeholder="or type a new manager@client.com" onChange={(e) => setManagerEmail(e.target.value)} />
       </label>
+
+      {/* Register a NEW client supervisor/manager (name, phone, email) inline. */}
+      {selectedClientId && (!addingContact ? (
+        <button type="button" className="btn" style={{ fontSize: 12, marginTop: 10 }} onClick={() => { setAddingContact(true); setNcErr(""); }}>+ Register a client contact</button>
+      ) : (
+        <div className="card" style={{ padding: 12, marginTop: 10, borderColor: GOLD }}>
+          <div style={{ fontWeight: 800, fontSize: 13, color: INK, marginBottom: 6 }}>Register a contact for {clientName}</div>
+          <div className="grid md-2">
+            <label className="field"><span className="label">Role</span>
+              <select className="input" value={ncKind} onChange={(e) => setNcKind(e.target.value)}>
+                <option value="SUPERVISOR">Supervisor (reviews first)</option>
+                <option value="MANAGER">Manager (final approval)</option>
+              </select>
+            </label>
+            <label className="field"><span className="label">Full name</span>
+              <input className="input" value={ncName} onChange={(e) => setNcName(e.target.value)} placeholder="e.g. Jane Were" />
+            </label>
+            <label className="field"><span className="label">Email</span>
+              <input className="input" type="email" value={ncEmail} onChange={(e) => setNcEmail(e.target.value)} placeholder="jane@client.com" />
+            </label>
+            <label className="field"><span className="label">Phone (optional)</span>
+              <input className="input" value={ncPhone} onChange={(e) => setNcPhone(e.target.value)} placeholder="+254…" />
+            </label>
+          </div>
+          <div className="muted" style={{ fontSize: 11.5 }}>
+            {canApproveClient
+              ? "Added to this client's contacts right away."
+              : "The contact goes to an approver to confirm. You can still use it on this report now."}
+          </div>
+          {ncErr && <div className="err" style={{ fontSize: 12, marginTop: 6 }}>{ncErr}</div>}
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-dark" style={{ fontSize: 12 }} disabled={ncBusy} onClick={addClientContact}>{ncBusy ? "Adding…" : "Add & use"}</button>
+            <button type="button" className="btn" style={{ fontSize: 12 }} onClick={() => setAddingContact(false)}>Cancel</button>
+          </div>
+        </div>
+      ))}
       {msg && <div style={{ color: WAIT, fontWeight: 700, fontSize: 13, margin: "8px 0" }}>{msg}</div>}
       <button className="btn btn-primary" style={{ width: "100%", padding: "13px" }} disabled={busy} onClick={review}>
         {busy ? "Working…" : isEdit ? "Review & save changes" : "Review & submit"}
@@ -915,7 +1025,7 @@ function WeighbridgePicker({ list, value, onPick, onType }) {
 // Pick one or MORE Equipment Users. Any one of them can review the report; the
 // first to act decides. Chosen people show as removable chips; extra addresses
 // (not in the directory) can be typed in.
-function MultiReviewerPicker({ label, people, value, onChange, placeholder }) {
+function MultiReviewerPicker({ label, people, value, onChange, placeholder, optionLabel = "— add a registered contact —", note = "Add one or more. Any one of them can review — the first to act decides." }) {
   const [custom, setCustom] = useState("");
   const list = value || [];
   const has = (email) => list.some((e) => e.toLowerCase() === email.toLowerCase());
@@ -946,7 +1056,7 @@ function MultiReviewerPicker({ label, people, value, onChange, placeholder }) {
       )}
       {available.length > 0 ? (
         <select className="input" value="" onChange={(e) => { add(e.target.value); }}>
-          <option value="">— add an Equipment User —</option>
+          <option value="">{optionLabel}</option>
           {available.map((p) => (
             <option key={p.id} value={p.email}>{p.name} ({p.email})</option>
           ))}
@@ -964,7 +1074,7 @@ function MultiReviewerPicker({ label, people, value, onChange, placeholder }) {
         />
         <button type="button" className="btn" onClick={() => { add(custom); setCustom(""); }} style={{ fontSize: 12 }}>Add</button>
       </div>
-      <span className="muted" style={{ fontSize: 11, marginTop: 4, display: "block" }}>Add one or more. Any one of them can review — the first to act decides.</span>
+      <span className="muted" style={{ fontSize: 11, marginTop: 4, display: "block" }}>{note}</span>
     </div>
   );
 }

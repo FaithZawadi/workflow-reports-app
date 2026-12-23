@@ -220,9 +220,42 @@ model Client {
   calibrationRequests CalibrationRequest[]
   quotations   Quotation[]
   invoices     Invoice[]
+  contacts     ClientContact[]
   createdAt    DateTime      @default(now())
 
   @@index([accountManagerId])
+}
+
+enum ClientContactKind {
+  SUPERVISOR // reviews the report first
+  MANAGER // gives the final client approval
+}
+
+// A client's own reviewing people — the supervisor(s) and manager a technician
+// routes work reports to. Registered by technicians while filing (or by an
+// admin on the client's record) and APPROVED by an approver before they are
+// offered in the report form. Consolidated under the client so the same people
+// are reused across reports instead of being re-typed each time.
+model ClientContact {
+  id               String            @id @default(cuid())
+  clientId         String
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind             ClientContactKind
+  name             String
+  email            String
+  phone            String?
+  approvalStatus   String            @default("PENDING") // PENDING | APPROVED | REJECTED
+  registeredById   String?
+  registeredByName String?
+  approverId       String?
+  approvedByName   String?
+  approvedAt       DateTime?
+  approvalNote     String?
+  active           Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+
+  @@unique([clientId, kind, email])
+  @@index([clientId, approvalStatus])
 }
 
 // A site / location registered by an administrator. Reports pick one from a

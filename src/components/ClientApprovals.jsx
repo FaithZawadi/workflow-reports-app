@@ -7,6 +7,7 @@ import { GOLD, INK, MUTE, LINE, PASS, FAIL } from "@/lib/theme";
 export default function ClientApprovals() {
   const [clients, setClients] = useState(null);
   const [sites, setSites] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(null); // "type:id" being acted on
 
@@ -18,6 +19,8 @@ export default function ClientApprovals() {
       const d = await r.json();
       setClients(d.clients || []);
       setSites(d.sites || []);
+      const rc = await fetch("/api/client-contacts?pending=1", { cache: "no-store" });
+      setContacts(rc.ok ? ((await rc.json()).contacts || []) : []);
     } catch {
       setErr("Could not load pending registrations.");
     }
@@ -34,7 +37,7 @@ export default function ClientApprovals() {
     const key = `${kind}:${row.id}`;
     setBusy(key);
     try {
-      const url = kind === "site" ? `/api/sites/${row.id}/approve` : `/api/clients/${row.id}/approve`;
+      const url = kind === "site" ? `/api/sites/${row.id}/approve` : kind === "contact" ? `/api/client-contacts/${row.id}` : `/api/clients/${row.id}/approve`;
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -70,15 +73,15 @@ export default function ClientApprovals() {
     );
   };
 
-  const nothing = clients && clients.length === 0 && sites.length === 0;
+  const nothing = clients && clients.length === 0 && sites.length === 0 && contacts.length === 0;
 
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 12 }}>
         <div>
           <p className="eyebrow">Approvals</p>
-          <h1 className="h1">Client &amp; site registrations</h1>
-          <p className="muted">New clients and sites technicians added while filing — approve to confirm them, or reject.</p>
+          <h1 className="h1">Client, site &amp; contact registrations</h1>
+          <p className="muted">New clients, sites and client contacts (supervisors/managers) technicians added while filing — approve to confirm them, or reject.</p>
         </div>
         <button className="btn" onClick={load} style={{ fontSize: 12 }}>Refresh</button>
       </div>
@@ -98,6 +101,18 @@ export default function ClientApprovals() {
             {clients.map((c) => (
               <Row key={c.id} kind="client" row={c}
                 subtitle={<>Registered by <b>{c.registeredByName || "—"}</b> · {new Date(c.createdAt).toLocaleDateString()}{c.sites?.length ? ` · sites: ${c.sites.join(", ")}` : ""}</>} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {contacts.length > 0 && (
+        <>
+          <h2 className="h2" style={{ fontSize: 15, marginTop: 20 }}>New client contacts ({contacts.length})</h2>
+          <div className="grid" style={{ gridTemplateColumns: "1fr", gap: 10, marginTop: 8 }}>
+            {contacts.map((c) => (
+              <Row key={c.id} kind="contact" row={{ id: c.id, name: `${c.name} · ${c.email}` }}
+                subtitle={<>{c.kind === "MANAGER" ? "Manager" : "Supervisor"} for <b>{c.clientName || "—"}</b>{c.phone ? ` · ${c.phone}` : ""} · by <b>{c.registeredByName || "—"}</b> · {new Date(c.createdAt).toLocaleDateString()}</>} />
             ))}
           </div>
         </>

@@ -11,8 +11,9 @@ import { recordAudit } from "@/lib/audit";
 import { isValidImageUpload, MAX_IMAGE_BYTES, isValidPdfUpload, MAX_PDF_BYTES, dataUrlBytes } from "@/lib/upload";
 import { evalGeofence } from "@/lib/geofence";
 import { getSettings } from "@/lib/settings";
-import { FILER_ROLES, rolesOf } from "@/lib/roles";
+import { FILER_ROLES, rolesOf, canApproveClients } from "@/lib/roles";
 import { notifyEmails, notifyUsers, oversight } from "@/lib/notify";
+import { notifyApprovers } from "@/lib/approvals";
 
 const isEmail = (v) => /\S+@\S+\.\S+/.test(v || "");
 
@@ -333,6 +334,59 @@ export async function POST(req) {
     entityId: report.serial,
     summary: `Filed ${tpl.code} ${report.serial} for ${clientName}${site ? " - " + site : ""}`,
   });
+
+  // Consolidate the client's reviewing people. Any email the technician typed
+  // that is not already a registered contact for this client is recorded as a
+  // PENDING client contact (name falls back to the email) for an approver to
+  // confirm — so the same supervisor/manager is reused on later reports instead
+  // of being re-typed. Best-effort: never blocks filing.
+  try {
+    if (clientId) {
+      const author = { email: user.email, name: authorName, id: user.sub };
+      const selfApproves = canApproveClients(user);
+      const pairs = [
+        ...report.supervisorEmails.map((e) => ["SUPERVISOR", e]),
+        ...(report.managerEmail ? [["MANAGER", report.managerEmail]] : []),
+      ];
+      for (const [kind, rawEmail] of pairs) {
+        const email = String(rawEmail || "").trim().toLowerCase();
+        if (!isEmail(email)) continue;
+        const existing = await prisma.clientContact.findUnique({
+          where: { clientId_kind_email: { clientId, kind, email } },
+        });
+        if (existing) continue;
+        const created = await prisma.clientContact.create({
+          data: {
+            clientId,
+            kind,
+            name: email.split("@")[0],
+            email,
+            approvalStatus: selfApproves ? "APPROVED" : "PENDING",
+            registeredById: author.id,
+            registeredByName: author.name,
+            approvedByName: selfApproves ? author.name : null,
+            approvedAt: selfApproves ? new Date() : null,
+          },
+        });
+        await recordAudit({
+          actor: user,
+          action: "CREATE",
+          entity: "CLIENT_CONTACT",
+          entityId: created.id,
+          summary: `Client ${kind.toLowerCase()} <${email}> captured from ${report.serial}${selfApproves ? "" : " — pending approval"}`,
+        });
+        if (!selfApproves) {
+          await notifyApprovers({
+            title: `Client contact approval · ${clientName}`,
+            body: `${authorName} used ${email} (${kind.toLowerCase()}) on ${report.serial} for ${clientName} — approve or reject this contact.`,
+            exceptUserId: author.id,
+          });
+        }
+      }
+    }
+  } catch {
+    // consolidation is best-effort
+  }
 
   // Advance the matching maintenance schedule, if any (best-effort — never blocks filing).
   let scheduleAdvanced = false;

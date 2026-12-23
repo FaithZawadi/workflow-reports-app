@@ -123,6 +123,7 @@ export default function ClientsAdmin() {
 function ClientCard({ client: c, allClients = [], staff = [], open, onToggle, onChanged }) {
   const [editing, setEditing] = useState(false);
   const [showSites, setShowSites] = useState(false);
+  const [showContacts, setShowContacts] = useState(false);
   const [merging, setMerging] = useState(false);
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
@@ -182,6 +183,7 @@ function ClientCard({ client: c, allClients = [], staff = [], open, onToggle, on
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button className="btn" style={btnSm} onClick={() => setEditing((v) => !v)}>{editing ? "Close" : "Details"}</button>
           <button className="btn" style={btnSm} onClick={() => setShowSites((v) => !v)}>{showSites ? "Hide sites" : `Sites (${sites.length})`}</button>
+          <button className="btn" style={btnSm} onClick={() => setShowContacts((v) => !v)}>{showContacts ? "Hide contacts" : "Contacts"}</button>
           <button className="btn" style={btnSm} onClick={() => setMerging((v) => !v)}>Merge…</button>
           <button className="btn" style={btnSm} onClick={() => patch({ active: !c.active })} disabled={busy}>{c.active ? "Deactivate" : "Activate"}</button>
           <button className="btn" style={{ ...btnSm, color: "#B03A2E" }} onClick={del} disabled={busy}>Delete</button>
@@ -210,6 +212,8 @@ function ClientCard({ client: c, allClients = [], staff = [], open, onToggle, on
       {editing && <ClientDetailsForm client={c} staff={staff} onSave={patch} onDone={() => setEditing(false)} />}
 
       {showSites && <SiteManager clientName={c.name} sites={sites} onChanged={onChanged} />}
+
+      {showContacts && <ContactManager clientId={c.id} clientName={c.name} />}
 
       {!showSites && !editing && activeSites.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
@@ -350,6 +354,91 @@ function SiteManager({ clientName, sites, onChanged }) {
       <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
         <input className="input" placeholder="Add a site (e.g. Magadi plant)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} style={{ flex: 1, minWidth: 180 }} />
         <button className="btn btn-dark" disabled={busy} onClick={add}>{busy ? "…" : "+ Add site"}</button>
+      </div>
+      {err && <div className="err" style={{ marginTop: 6, fontSize: 12 }}>{err}</div>}
+    </div>
+  );
+}
+
+// Client reviewing contacts — the supervisor(s) and manager a report is routed
+// to for client sign-off. An admin here adds them approved outright, and can
+// approve/reject the ones technicians registered while filing, or remove any.
+function ContactManager({ clientId, clientName }) {
+  const [contacts, setContacts] = useState(null);
+  const [kind, setKind] = useState("SUPERVISOR");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/client-contacts?clientId=${encodeURIComponent(clientId)}`, { cache: "no-store" });
+      setContacts(r.ok ? ((await r.json()).contacts || []) : []);
+    } catch { setContacts([]); }
+  }, [clientId]);
+  useEffect(() => { load(); }, [load]);
+
+  const add = async () => {
+    const n = name.trim(); const e = email.trim().toLowerCase();
+    if (!n) return setErr("Enter the contact's name.");
+    if (!/\S+@\S+\.\S+/.test(e)) return setErr("Enter a valid email.");
+    setBusy(true); setErr("");
+    const res = await fetch("/api/client-contacts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId, kind, name: n, email: e, phone: phone.trim() }) });
+    setBusy(false);
+    if (!res.ok) return setErr((await res.json().catch(() => ({}))).error || "Could not add contact.");
+    setName(""); setEmail(""); setPhone("");
+    load();
+  };
+  const decide = async (c, decision) => {
+    let note = null;
+    if (decision === "reject") { note = window.prompt(`Reject ${c.name}? Reason (optional):`, "") ?? null; if (note === null) return; }
+    await fetch(`/api/client-contacts/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ decision, note }) });
+    load();
+  };
+  const remove = async (c) => {
+    if (!confirm(`Remove ${c.name} (${c.email}) from ${clientName}?`)) return;
+    await fetch(`/api/client-contacts/${c.id}`, { method: "DELETE" });
+    load();
+  };
+
+  const badge = (s) => s === "APPROVED" ? { t: "approved", col: PASS } : s === "REJECTED" ? { t: "rejected", col: "#B03A2E" } : { t: "pending", col: WAIT };
+
+  return (
+    <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${LINE}` }}>
+      <div className="label" style={{ marginBottom: 6 }}>Reviewing contacts for {clientName}</div>
+      {contacts === null && <div className="muted" style={{ fontSize: 12.5 }}>Loading…</div>}
+      {contacts && contacts.length === 0 && <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>No contacts yet — add the client’s supervisor(s) and manager below.</div>}
+      <div style={{ display: "grid", gap: 6 }}>
+        {(contacts || []).map((c) => {
+          const b = badge(c.approvalStatus);
+          return (
+            <div key={c.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 10px", background: "#FBF9F4", border: `1px solid ${LINE}`, borderRadius: 6 }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ fontSize: 13.5, color: INK, fontWeight: 600 }}>{c.name}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 800, color: "#fff", background: c.kind === "MANAGER" ? INK : "#6b6355", padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{c.kind === "MANAGER" ? "MANAGER" : "SUPERVISOR"}</span>
+                <span style={{ fontSize: 10.5, fontWeight: 800, color: "#fff", background: b.col, padding: "1px 6px", borderRadius: 999, marginLeft: 6 }}>{b.t}</span>
+                <span className="muted" style={{ fontSize: 12, display: "block" }}>{c.email}{c.phone ? ` · ${c.phone}` : ""}</span>
+              </span>
+              <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                {c.approvalStatus === "PENDING" && <button className="btn" style={{ ...btnSm, background: PASS, color: "#fff", borderColor: PASS }} onClick={() => decide(c, "approve")}>Approve</button>}
+                {c.approvalStatus === "PENDING" && <button className="btn" style={{ ...btnSm, color: "#B03A2E" }} onClick={() => decide(c, "reject")}>Reject</button>}
+                <button className="btn" style={{ ...btnSm, color: "#B03A2E" }} onClick={() => remove(c)}>Remove</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <select className="input" value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: 140 }}>
+          <option value="SUPERVISOR">Supervisor</option>
+          <option value="MANAGER">Manager</option>
+        </select>
+        <input className="input" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} style={{ flex: "1 1 140px" }} />
+        <input className="input" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ flex: "1 1 160px" }} />
+        <input className="input" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ flex: "1 1 120px" }} />
+        <button className="btn btn-dark" disabled={busy} onClick={add}>{busy ? "…" : "+ Add contact"}</button>
       </div>
       {err && <div className="err" style={{ marginTop: 6, fontSize: 12 }}>{err}</div>}
     </div>
