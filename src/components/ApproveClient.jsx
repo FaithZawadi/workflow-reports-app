@@ -80,7 +80,10 @@ export default function ApproveClient({ token, initialAction }) {
   if (done) {
     const approved = done.decision === "approve";
     const finalWord =
-      done.status === "APPROVED" ? "fully approved" : done.status === "PENDING_MANAGER" ? "approved and sent to the Client/Manager" : "returned to the sender";
+      done.status === "APPROVED" ? "fully approved"
+        : done.status === "PENDING_MANAGER" ? "approved and sent to the client manager"
+        : done.status === "PENDING_INTERNAL" ? "approved and sent to QSL for countersign"
+        : "returned to the sender";
     return shell(
       <ResultCard
         mood={approved ? "happy" : "sad"}

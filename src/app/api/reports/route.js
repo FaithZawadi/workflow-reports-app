@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { reportScope } from "@/lib/rbac";
 import { nextSerial } from "@/lib/serial";
-import { templateByCode, templatesForRoles, isSingleApproval } from "@/lib/templates";
+import { templateByCode, templatesForRoles } from "@/lib/templates";
 import { resolveClientByName } from "@/lib/clientResolve";
 import { sendMail, reviewRequestEmail, failureAlertEmail } from "@/lib/email";
 import { createApprovalLinks } from "@/lib/approvalToken";
@@ -11,8 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { isValidImageUpload, MAX_IMAGE_BYTES, isValidPdfUpload, MAX_PDF_BYTES, dataUrlBytes } from "@/lib/upload";
 import { evalGeofence } from "@/lib/geofence";
 import { getSettings } from "@/lib/settings";
-import { chainFor, stageRole, stageLabel } from "@/lib/approvalChain";
-import { FILER_ROLES, MANAGER_ROLES, rolesOf } from "@/lib/roles";
+import { FILER_ROLES, rolesOf } from "@/lib/roles";
 import { notifyEmails, notifyUsers, oversight } from "@/lib/notify";
 
 const isEmail = (v) => /\S+@\S+\.\S+/.test(v || "");
@@ -134,9 +133,11 @@ export async function POST(req) {
   if (!allowedTemplates.some((t) => t.code === tpl.code))
     return Response.json({ error: "This form is not available for your role." }, { status: 403 });
 
-  // The report is reviewed by a manager. One to three managers may be routed
-  // (via `supervisorEmails`, or the legacy single `supervisorEmail`); ANY ONE of
-  // them approves. Stored lower-cased so membership checks are case-insensitive.
+  // Client-first review. The report is sent to the CLIENT for sign-off before
+  // QSL countersigns: an optional CLIENT supervisor (Equipment User) reviews
+  // first, then the CLIENT manager approves. The technician enters these client
+  // emails per report — they are the client's own people, not QSL staff, and
+  // review via a secure per-report link (no login). Stored lower-cased.
   const rawSupers = [
     ...(Array.isArray(body.supervisorEmails) ? body.supervisorEmails : []),
     body.supervisorEmail,
@@ -144,56 +145,19 @@ export async function POST(req) {
     .map((e) => String(e || "").trim())
     .filter(Boolean);
   const supervisorEmails = [...new Set(rawSupers.map((e) => e.toLowerCase()))].filter(isEmail);
-  if (supervisorEmails.length === 0)
-    return Response.json({ error: "Add at least one reviewing manager." }, { status: 400 });
   if (supervisorEmails.length > 3)
-    return Response.json({ error: "Choose at most 3 reviewing managers." }, { status: 400 });
+    return Response.json({ error: "Choose at most 3 client supervisors." }, { status: 400 });
+  const supervisorEmail = supervisorEmails[0] || null; // primary (display / snapshot)
 
-  // Every routed reviewer must be an active manager (Technical Manager, Project
-  // Manager, Manager or Admin) — reports are reviewed and approved by managers.
-  const reviewerRows = await prisma.user.findMany({
-    where: { email: { in: supervisorEmails, mode: "insensitive" }, active: true },
-    select: { email: true, role: true, roles: true },
-  });
-  const allowReviewer = [...MANAGER_ROLES, "ADMIN"];
-  const okReviewers = new Set(
-    reviewerRows
-      .filter((u) => (u.roles && u.roles.length ? u.roles : [u.role]).some((r) => allowReviewer.includes(r)))
-      .map((u) => u.email.toLowerCase())
-  );
-  if (!supervisorEmails.every((e) => okReviewers.has(e)))
-    return Response.json({ error: "Each reviewer must be a registered Technical Manager or Project Manager." }, { status: 400 });
-  const supervisorEmail = supervisorEmails[0]; // primary (for display / routing snapshots)
+  // The CLIENT manager who gives the final client approval is always required —
+  // the report goes "supervisor then manager", or "just the manager" when no
+  // supervisor is named.
+  const managerEmail = String(body.managerEmail || "").trim().toLowerCase();
+  if (!isEmail(managerEmail))
+    return Response.json({ error: "Enter the client manager's email." }, { status: 400 });
 
-  // Daily / weekly / monthly forms are single-stage: the one approver (labelled
-  // "Client") signs off and the report is Approved — no manager stage, so a
-  // manager email is not required.
-  const single = isSingleApproval(tpl.code);
-  const managerEmail = String(body.managerEmail || "").trim();
-  if (!single && !isEmail(managerEmail))
-    return Response.json({ error: "Enter the manager's email." }, { status: 400 });
-
-  // Role-locked approval chain (e.g. Technical Report → Technical Manager then
-  // Project Manager): the assigned approvers must actually hold the required
-  // roles, so the report can only ever be signed off by the right people.
-  const chain = chainFor(tpl.code);
-  if (chain) {
-    const emails = [...supervisorEmails, managerEmail].filter(Boolean);
-    const approvers = await prisma.user.findMany({
-      where: { email: { in: emails, mode: "insensitive" }, active: true },
-      select: { email: true, role: true, roles: true },
-    });
-    const rolesByEmail = new Map(
-      approvers.map((u) => [u.email.toLowerCase(), u.roles && u.roles.length ? u.roles : [u.role]])
-    );
-    const holds = (email, role) => (rolesByEmail.get(String(email).toLowerCase()) || []).includes(role);
-    const supRole = stageRole(tpl.code, "SUPERVISOR");
-    const mgrRole = stageRole(tpl.code, "MANAGER");
-    if (!supervisorEmails.every((e) => holds(e, supRole)))
-      return Response.json({ error: `The first approver must be a ${stageLabel(tpl.code, "SUPERVISOR")}.` }, { status: 400 });
-    if (!single && !holds(managerEmail, mgrRole))
-      return Response.json({ error: `The final approver must be a ${stageLabel(tpl.code, "MANAGER")}.` }, { status: 400 });
-  }
+  // With no supervisor named, the report starts straight at the client manager.
+  const startStatus = supervisorEmails.length ? "PENDING_SUPERVISOR" : "PENDING_MANAGER";
 
   // Client/site come from the form for every role (same fields for all). If a
   // technician leaves them blank, fall back to their assigned plant/site.
@@ -315,7 +279,7 @@ export async function POST(req) {
       serial,
       template: tpl.code,
       templateName: tpl.name,
-      status: "PENDING_SUPERVISOR",
+      status: startStatus,
       clientId,
       clientName,
       site: site || null,
@@ -406,15 +370,19 @@ export async function POST(req) {
     // scheduling is best-effort
   }
 
-  // Notify EVERY assigned Equipment User — each gets an email with their own
-  // one-click approve/reject link (any one of them can review) + in-app.
+  // Send the report to the first client reviewer. When a client supervisor is
+  // named, each supervisor gets their own secure review link (any one acts);
+  // otherwise it goes straight to the client manager. Each link lets them
+  // preview the report and approve or reject with a comment — no login.
   let mail = { sent: false, reason: "no reviewer" };
-  for (const email of report.supervisorEmails) {
-    const links = await createApprovalLinks(report, "SUPERVISOR", email);
+  const firstStage = report.status === "PENDING_SUPERVISOR" ? "SUPERVISOR" : "MANAGER";
+  const firstRecipients = firstStage === "SUPERVISOR" ? report.supervisorEmails : [report.managerEmail];
+  for (const email of firstRecipients) {
+    const links = await createApprovalLinks(report, firstStage, email);
     const r = await sendMail({ ...reviewRequestEmail(report, links), to: email });
     if (r?.sent) mail = r;
   }
-  await notifyEmails(report.supervisorEmails, {
+  await notifyEmails(firstRecipients, {
     type: "REVIEW",
     title: `Review needed · ${report.serial}`,
     body: `${report.templateName} — ${report.clientName}${report.site ? " - " + report.site : ""}, by ${report.authorName}`,

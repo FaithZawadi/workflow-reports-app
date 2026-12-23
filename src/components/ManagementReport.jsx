@@ -5,12 +5,13 @@ import { GOLD, COAL, INK, MUTE, PASS, FAIL, WAIT } from "@/lib/theme";
 import { itemizeReport } from "@/lib/reportItemize";
 
 const STATUS_LABEL = {
-  PENDING_SUPERVISOR: "Supervisor review",
-  PENDING_MANAGER: "Manager approval",
+  PENDING_SUPERVISOR: "Client supervisor",
+  PENDING_MANAGER: "Client manager",
+  PENDING_INTERNAL: "QSL countersign",
   APPROVED: "Approved",
   REJECTED: "Rejected",
 };
-const STATUS_COLOR = { APPROVED: PASS, PENDING_SUPERVISOR: "#C79A2B", PENDING_MANAGER: WAIT, REJECTED: FAIL };
+const STATUS_COLOR = { APPROVED: PASS, PENDING_SUPERVISOR: "#C79A2B", PENDING_MANAGER: WAIT, PENDING_INTERNAL: "#8a6d00", REJECTED: FAIL };
 const BAR_COLORS = ["#161310", "#946B00", "#2E7D46", "#3B82C4", "#7A5CCB", "#0E7C86", "#C2711C", "#B03A2E"];
 
 const isoOf = (d) => d.toISOString().slice(0, 10);
@@ -235,7 +236,7 @@ const TABS = [
 
 function Analytics({ data, loading }) {
   const d = data;
-  const statusSegments = ["APPROVED", "PENDING_SUPERVISOR", "PENDING_MANAGER", "REJECTED"]
+  const statusSegments = ["APPROVED", "PENDING_SUPERVISOR", "PENDING_MANAGER", "PENDING_INTERNAL", "REJECTED"]
     .map((k) => ({ key: k, label: STATUS_LABEL[k], value: d.byStatus?.[k] || 0, color: STATUS_COLOR[k] }))
     .filter((s) => s.value > 0);
 
@@ -868,8 +869,9 @@ function UsageStrip({ usage }) {
 
 const REG_STATUS = {
   APPROVED: { label: "Approved", color: PASS },
-  PENDING_SUPERVISOR: { label: "In review", color: "#C79A2B" },
-  PENDING_MANAGER: { label: "Awaiting approval", color: WAIT },
+  PENDING_SUPERVISOR: { label: "Client supervisor", color: "#C79A2B" },
+  PENDING_MANAGER: { label: "Client manager", color: WAIT },
+  PENDING_INTERNAL: { label: "QSL countersign", color: "#8a6d00" },
   REJECTED: { label: "Returned", color: FAIL },
 };
 

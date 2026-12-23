@@ -98,9 +98,10 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
   // everything before it is sent.
   const review = () => {
     setMsg("");
-    const valid = supervisorEmails.filter((e) => /\S+@\S+\.\S+/.test(e));
-    if (valid.length === 0) return setMsg("Add at least one reviewing manager.");
-    if (valid.length > 3) return setMsg("Choose at most 3 reviewing managers.");
+    const isEmail = (e) => /\S+@\S+\.\S+/.test(e);
+    const valid = supervisorEmails.filter(isEmail);
+    if (valid.length > 3) return setMsg("Choose at most 3 client supervisors.");
+    if (!isEmail(managerEmail.trim())) return setMsg("Enter the client manager's email.");
     if (!clientName.trim()) return setMsg("Choose the client (plant).");
     setConfirming(true);
   };
@@ -440,15 +441,13 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
     );
   }
 
-  const singleApproval = true; // every report now uses a single manager review
-  const chain = null;
-  const stage1Label = "Reviewing manager(s) — any one approves";
+  const stage1Label = "Client supervisor email(s) — optional, any one reviews first";
   const stage1People = reviewerManagers;
   const approvalPanel = (
     <div className="card" style={{ borderColor: GOLD, padding: 16 }}>
       <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: 13, color: INK }}>Approval route</div>
       <div className="muted" style={{ margin: "4px 0 12px" }}>
-        You → a manager reviews &amp; approves. Pick 1–3 managers (Technical / Project Manager); each is emailed automatically and <b>any one</b> can approve. After approval they can send it to the client for sign-off.
+        This report goes to the <b>client</b> for sign-off: an optional client supervisor reviews first, then the client manager approves — each by a secure email link (no login). A QSL manager then countersigns to finalise it.
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, background: "#efe8d6", color: INK, padding: "8px 10px", borderRadius: 2, marginBottom: 12 }}>
         Submitting as {profile.name}
@@ -460,11 +459,12 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
         people={stage1People}
         value={supervisorEmails}
         onChange={setSupervisorEmails}
-        placeholder="manager@qalibrated.com"
+        placeholder="supervisor@client.com"
       />
-      {stage1People.length === 0 && (
-        <div className="muted" style={{ fontSize: 11.5, marginTop: -4 }}>No manager is registered yet — an admin can assign the Technical/Project Manager role in Users.</div>
-      )}
+      <label className="field" style={{ marginTop: 10 }}>
+        <span className="label">Client manager email — required (final client approval)</span>
+        <input className="input" type="email" value={managerEmail} placeholder="manager@client.com" onChange={(e) => setManagerEmail(e.target.value)} />
+      </label>
       {msg && <div style={{ color: WAIT, fontWeight: 700, fontSize: 13, margin: "8px 0" }}>{msg}</div>}
       <button className="btn btn-primary" style={{ width: "100%", padding: "13px" }} disabled={busy} onClick={review}>
         {busy ? "Working…" : isEdit ? "Review & save changes" : "Review & submit"}
@@ -523,7 +523,8 @@ export default function ReportForm({ profile, prefill = {}, edit = null }) {
               <div><b>Client:</b> {clientName || "—"}</div>
               <div><b>Site / location:</b> {site || "—"}</div>
               {tpl.code !== "TR01" && tpl.code !== "GD01" && <div><b>Weighbridge:</b> {values.weighbridgeId || "—"}</div>}
-              <div><b>Reviewing manager{supervisorEmails.length > 1 ? "s" : ""}:</b> {supervisorEmails.join(", ") || "—"}</div>
+              <div><b>Client supervisor{supervisorEmails.length > 1 ? "s" : ""}:</b> {supervisorEmails.join(", ") || "— (straight to manager)"}</div>
+              <div><b>Client manager:</b> {managerEmail || "—"}</div>
               <div><b>Entries filled:</b> {filledCount} · <b>Photos:</b> {photos.length}</div>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 16 }}>

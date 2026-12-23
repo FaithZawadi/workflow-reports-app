@@ -110,6 +110,13 @@ export async function GET() {
       })
       .catch(() => 0);
   }
+  // QSL oversight: reports awaiting their countersign after the client approved.
+  if (isOversight) {
+    const internal = await prisma.report
+      .count({ where: { AND: [where, { status: "PENDING_INTERNAL" }] } })
+      .catch(() => 0);
+    awaitingMe += internal;
+  }
 
   // --- Quotations + calibration requests (PM/TM/admin see all; clients see own) ---
   let quotations = null;

@@ -59,9 +59,10 @@ enum QuotationStatus {
 }
 
 enum ReportStatus {
-  PENDING_SUPERVISOR // legacy name; now used as the single "manager review" stage
-  PENDING_MANAGER // legacy second stage (kept for in-flight rows)
-  PENDING_CLIENT // manager approved and sent to the client for external approval
+  PENDING_SUPERVISOR // awaiting the CLIENT supervisor (Equipment User) review
+  PENDING_MANAGER // awaiting the CLIENT manager approval
+  PENDING_INTERNAL // client approved; awaiting the QSL manager's countersign
+  PENDING_CLIENT // legacy: manager approved and sent to the client for external approval
   CLIENT_RETURNED // client returned the report with a comment — back to the manager
   APPROVED
   REJECTED

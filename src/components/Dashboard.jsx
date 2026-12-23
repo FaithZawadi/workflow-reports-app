@@ -139,10 +139,11 @@ export default function Dashboard({ profile }) {
   const canFile = !isClient && roles.some((r) => ["TECHNICIAN", "ENGINEER", "SUPERVISOR", "MANAGER", "ADMIN"].includes(r));
 
   const s = d.reportsByStatus;
-  const pending = (s.PENDING_SUPERVISOR || 0) + (s.PENDING_MANAGER || 0);
+  const pending = (s.PENDING_SUPERVISOR || 0) + (s.PENDING_MANAGER || 0) + (s.PENDING_INTERNAL || 0);
   const statusSegments = [
-    { label: "Supervisor review", value: s.PENDING_SUPERVISOR || 0, color: "#C79A2E", href: "/dashboard?status=PENDING_SUPERVISOR" },
-    { label: "Manager approval", value: s.PENDING_MANAGER || 0, color: GOLD, href: "/dashboard?status=PENDING_MANAGER" },
+    { label: "Client supervisor", value: s.PENDING_SUPERVISOR || 0, color: "#C79A2E", href: "/dashboard?status=PENDING_SUPERVISOR" },
+    { label: "Client manager", value: s.PENDING_MANAGER || 0, color: GOLD, href: "/dashboard?status=PENDING_MANAGER" },
+    { label: "QSL countersign", value: s.PENDING_INTERNAL || 0, color: "#8a6d00", href: "/dashboard?status=PENDING_INTERNAL" },
     { label: "Approved", value: s.APPROVED || 0, color: PASS, href: "/dashboard?status=APPROVED" },
     { label: "Rejected", value: s.REJECTED || 0, color: FAIL, href: "/dashboard?status=REJECTED" },
   ].filter((x) => x.value > 0);

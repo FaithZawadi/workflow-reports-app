@@ -7,8 +7,9 @@ import { COAL, GOLD, INK, MUTE, FAIL, WAIT } from "@/lib/theme";
 
 const FILTERS = [
   ["all", "All"],
-  ["PENDING_SUPERVISOR", "In review"],
-  ["PENDING_CLIENT", "With client"],
+  ["PENDING_SUPERVISOR", "Client supervisor"],
+  ["PENDING_MANAGER", "Client manager"],
+  ["PENDING_INTERNAL", "QSL countersign"],
   ["CLIENT_RETURNED", "Returned"],
   ["APPROVED", "Approved"],
   ["REJECTED", "Rejected"],

@@ -90,10 +90,21 @@ export function canEdit(report, user) {
 export function canAct(report, user) {
   const pendingSup = report.status === "PENDING_SUPERVISOR";
   const pendingMgr = report.status === "PENDING_MANAGER";
+  // After both client stages, a QSL manager countersigns to finalise. This stage
+  // is role-based (QSL oversight), not email-routed to a client.
+  const pendingInternal = report.status === "PENDING_INTERNAL";
   // A report the client returned with a comment comes back to the routed
-  // manager(s) to decide again — treated as the (single) review stage.
+  // reviewer(s) to decide again — treated as the first review stage.
   const clientReturned = report.status === "CLIENT_RETURNED";
-  if (!pendingSup && !pendingMgr && !clientReturned) return null;
+  if (!pendingSup && !pendingMgr && !pendingInternal && !clientReturned) return null;
+
+  if (pendingInternal) {
+    const roles = rolesOf(user);
+    if (roles.includes("ADMIN")) return "INTERNAL";
+    if (roles.includes("PROJECT_MANAGER") && TECH_TEMPLATES.includes(report.template)) return "INTERNAL";
+    if (roles.includes("TECHNICAL_MANAGER") && ENGINEER_TEMPLATES.includes(report.template)) return "INTERNAL";
+    return null;
+  }
 
   // ONLY the reviewer the report was routed to (by email) may approve/reject —
   // the assigned Equipment User at the review stage, or the Client/Manager at the

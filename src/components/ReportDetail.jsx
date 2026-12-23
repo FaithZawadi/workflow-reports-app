@@ -100,7 +100,7 @@ export default function ReportDetail({ serial, profile }) {
   const data = rep.data || {};
   // The report is awaiting a manager decision when newly filed or after the
   // client returned it with a comment.
-  const pending = rep.status === "PENDING_SUPERVISOR" || rep.status === "PENDING_MANAGER" || rep.status === "CLIENT_RETURNED";
+  const pending = rep.status === "PENDING_SUPERVISOR" || rep.status === "PENDING_MANAGER" || rep.status === "PENDING_INTERNAL" || rep.status === "CLIENT_RETURNED";
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const clientLink = rep.signToken ? `${origin}/sign/report/${rep.signToken}` : "";
   // The most recent client return comment (shown to the manager to act on).
@@ -202,14 +202,16 @@ export default function ReportDetail({ serial, profile }) {
         {/* action panel — only the routed reviewing manager */}
         {pending && actAs && (
           <div className="card" style={{ borderColor: GOLD, background: "#fdf6e3", padding: 14, marginTop: 10 }}>
-            <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: 13, color: INK }}>Your review</div>
+            <div style={{ fontWeight: 900, textTransform: "uppercase", fontSize: 13, color: INK }}>{actAs === "INTERNAL" ? "QSL countersign" : "Your review"}</div>
             <div className="muted" style={{ margin: "4px 0 10px" }}>
-              Your decision is recorded with your name and the time. Approving lets you then send it to the client for sign-off.
+              {actAs === "INTERNAL"
+                ? "The client has approved this report. Countersign to finalise it, or return it to the author with a comment."
+                : "Your decision is recorded with your name and the time."}
             </div>
             <input className="input" placeholder="Comment (required to return to author)" value={comment} onChange={(e) => setComment(e.target.value)} style={{ marginBottom: 10 }} />
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn" disabled={busy} onClick={() => decide("approve")} style={{ flex: 1, background: PASS, color: "#fff", borderColor: PASS, fontWeight: 900, textTransform: "uppercase" }}>
-                Approve
+                {actAs === "INTERNAL" ? "Countersign" : "Approve"}
               </button>
               <button className="btn" disabled={busy || !comment.trim()} onClick={() => decide("reject")} style={{ flex: 1, background: comment.trim() ? FAIL : "#d8b4ac", color: "#fff", borderColor: comment.trim() ? FAIL : "#d8b4ac", fontWeight: 900, textTransform: "uppercase" }}>
                 Return to author
