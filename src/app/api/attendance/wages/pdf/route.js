@@ -57,22 +57,6 @@ export async function GET(req) {
     select: { workerId: true, type: true, site: true, at: true, shift: true, approvalStatus: true, approvalReason: true, worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true } } },
   });
 
-  // Manual shift adjustments in range (remove/add payable shifts), summed per
-  // worker and added to their clocked units below.
-  const adjWhere = { worker: { kind: "CASUAL", ...(wf || {}) } };
-  if (workerId) adjWhere.workerId = workerId;
-  if (from || to) { adjWhere.day = {}; if (from) adjWhere.day.gte = from; if (to) adjWhere.day.lte = to; }
-  const adjItems = await prisma.wageAdjustment.findMany({
-    where: adjWhere,
-    include: { worker: { select: { name: true, jobTitle: true, phone: true, siteName: true, dailyWage: true } } },
-  });
-  const adjByWorker = new Map();
-  for (const a of adjItems) {
-    const cur = adjByWorker.get(a.workerId) || { delta: 0, worker: a.worker };
-    cur.delta += a.deltaUnits;
-    adjByWorker.set(a.workerId, cur);
-  }
-
   // Group events by worker, then attribute them to shift-days (a night shift
   // that crosses midnight stays whole on its clock-in day). Only days inside the
   // requested range are counted.
@@ -104,27 +88,12 @@ export async function GET(req) {
       days += 1;
       units += s.units; full += s.full; half += s.half; pending += s.pending;
     }
-    const adj = adjByWorker.get(id)?.delta || 0;
-    if (days === 0 && adj === 0) continue;
-    units = Math.max(0, units + adj);
+    if (days === 0) continue;
     const pay = w.rate == null ? null : units * Number(w.rate);
     rows.push({ workerName: w.workerName, jobTitle: w.jobTitle, phone: w.phone, site: w.site, days, units, full, half, pending, rate: w.rate, pay });
     totDays += days;
     totUnits += units;
     totPending += pending;
-    if (pay == null) unset += 1; else totPay += pay;
-  }
-
-  // Workers adjusted on a day with no clockings at all in range — emit a row so
-  // the added shift is paid.
-  for (const [id, a] of adjByWorker) {
-    if (byWorker.has(id)) continue;
-    const units = Math.max(0, a.delta);
-    if (units === 0) continue;
-    const rate = a.worker?.dailyWage ?? null;
-    const pay = rate == null ? null : units * Number(rate);
-    rows.push({ workerName: a.worker?.name || "—", jobTitle: a.worker?.jobTitle || null, phone: a.worker?.phone || null, site: a.worker?.siteName || null, days: 0, units, full: 0, half: 0, pending: 0, rate, pay });
-    totUnits += units;
     if (pay == null) unset += 1; else totPay += pay;
   }
   rows.sort((a, b) => a.workerName.localeCompare(b.workerName));
