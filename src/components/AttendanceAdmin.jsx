@@ -219,7 +219,7 @@ function WagesReport() {
   const [registrars, setRegistrars] = useState([]);
   const [workerId, setWorkerId] = useState("");
   const [workers, setWorkers] = useState([]);
-  const [data, setData] = useState({ rows: [], total: 0, paidTotal: 0, unpaidTotal: 0, workerDays: 0, totalUnits: 0, totalPending: 0, unset: 0, canSetPaid: false });
+  const [data, setData] = useState({ rows: [], total: 0, paidTotal: 0, unpaidTotal: 0, workerDays: 0, totalUnits: 0, totalPending: 0, unset: 0, canSetPaid: false, adjustFloor: "", today: "" });
   const [busy, setBusy] = useState(false);
   const [paidDate, setPaidDate] = useState(todayStr());
   const [paidBusy, setPaidBusy] = useState(false);
@@ -239,21 +239,22 @@ function WagesReport() {
       const qs = new URLSearchParams({ from, to, ...(site.trim() ? { site: site.trim() } : {}), ...(registeredBy ? { registeredBy } : {}), ...(workerId ? { workerId } : {}) });
       const r = await fetch(`/api/attendance/wages?${qs}`);
       const d = await r.json();
-      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, paidTotal: d.paidTotal || 0, unpaidTotal: d.unpaidTotal || 0, workerDays: d.workerDays || 0, totalUnits: d.totalUnits || 0, totalPending: d.totalPending || 0, unset: d.unset || 0, canSetPaid: !!d.canSetPaid });
+      if (r.ok) setData({ rows: d.rows || [], total: d.total || 0, paidTotal: d.paidTotal || 0, unpaidTotal: d.unpaidTotal || 0, workerDays: d.workerDays || 0, totalUnits: d.totalUnits || 0, totalPending: d.totalPending || 0, unset: d.unset || 0, canSetPaid: !!d.canSetPaid, adjustFloor: d.adjustFloor || "", today: d.today || "" });
     } catch {}
     setBusy(false);
   }, [from, to, site, registeredBy, workerId]);
   useEffect(() => { load(); }, [load]);
 
-  // Only today's shifts may be adjusted (Africa/Nairobi, matching the server).
-  const todayNairobi = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
+  // Which shift-days may be adjusted: from the server's floor up to today
+  // (temporary backlog window). Falls back to "today only" before data loads.
+  const canAdjustDay = (day) => data.adjustFloor && data.today && day >= data.adjustFloor && day <= data.today;
   const adjust = async (r, delta) => {
     const reason = window.prompt(
-      delta > 0 ? `Add a shift for ${r.workerName} (today). Reason, e.g. "double shift — not clocked":` : `Remove a shift for ${r.workerName} (today). Reason, e.g. "did not work the full shift":`,
+      delta > 0 ? `Add a shift for ${r.workerName} on ${r.date}. Reason, e.g. "double shift — not clocked":` : `Remove a shift for ${r.workerName} on ${r.date}. Reason, e.g. "did not work the full shift":`,
       ""
     );
     if (reason === null) return;
-    const res = await fetch("/api/attendance/wages/adjust", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workerId: r.workerId, deltaUnits: delta, reason }) });
+    const res = await fetch("/api/attendance/wages/adjust", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workerId: r.workerId, deltaUnits: delta, reason, day: r.date }) });
     if (!res.ok) return alert((await res.json().catch(() => ({}))).error || "Could not adjust.");
     load();
   };
@@ -346,7 +347,7 @@ function WagesReport() {
       )}
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
-        A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. <b>Today’s shift counts as full the moment a worker clocks in</b>, so closing-day wages can be paid early. An early clock-out (before the full shift) on a past day is held for MD approval. Pay = full shifts × the rate. Use <b>+1 / −1</b> under Adjust to add a shift a worker worked but wasn’t clocked for (e.g. a double) or remove one that shouldn’t be paid — today only. Workers with no rate set show a dash — set it under <b>Workers</b>.
+        A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. <b>Today’s shift counts as full the moment a worker clocks in</b>, so closing-day wages can be paid early. An early clock-out (before the full shift) on a past day is held for MD approval. Pay = full shifts × the rate. Use <b>+1 / −1</b> under Adjust to add a shift a worker worked but wasn’t clocked for (e.g. a double) or remove one that shouldn’t be paid{data.adjustFloor && data.today && data.adjustFloor < data.today ? <> — allowed from <b>{data.adjustFloor}</b> to today (set the date range above to see those days)</> : " — today only"}. Workers with no rate set show a dash — set it under <b>Workers</b>.
       </p>
 
       {data.rows.length === 0 && !busy && <div className="muted" style={{ fontSize: 13, padding: 12 }}>No attendance in this range.</div>}
@@ -381,19 +382,19 @@ function WagesReport() {
                         </div>
                       </td>
                       <td style={{ ...td, textAlign: "center", whiteSpace: "nowrap" }}>
-                        {date === todayNairobi ? (
+                        {canAdjustDay(date) ? (
                           <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
                             <button className="btn" onClick={() => adjust(r, 1)} title="Add a shift worked but not clocked (e.g. double shift)" style={{ fontSize: 11, padding: "2px 7px", color: "#2d6a40" }}>+1</button>
                             <button className="btn" onClick={() => adjust(r, -1)} title="Remove a shift that shouldn't be paid" style={{ fontSize: 11, padding: "2px 7px", color: "#B03A2E" }}>−1</button>
                           </span>
-                        ) : <span style={{ color: MUTE }} title="Only today’s shifts can be adjusted">🔒</span>}
+                        ) : <span style={{ color: MUTE }} title="Outside the adjustment window">🔒</span>}
                         {r.adjustments && r.adjustments.length > 0 && (
                           <div style={{ marginTop: 3, display: "flex", flexDirection: "column", gap: 1, textAlign: "left" }}>
                             {r.adjustments.map((a) => (
                               <span key={a.id} style={{ fontSize: 10, color: MUTE }}>
                                 <b style={{ color: a.deltaUnits > 0 ? "#2d6a40" : "#B03A2E" }}>{a.deltaUnits > 0 ? `+${a.deltaUnits}` : a.deltaUnits}</b>
                                 {a.reason ? ` ${a.reason}` : ""}
-                                {date === todayNairobi && <button onClick={() => undoAdj(a.id)} title="Undo" style={{ marginLeft: 4, border: 0, background: "transparent", color: "#B03A2E", cursor: "pointer", fontWeight: 800 }}>×</button>}
+                                {canAdjustDay(date) && <button onClick={() => undoAdj(a.id)} title="Undo" style={{ marginLeft: 4, border: 0, background: "transparent", color: "#B03A2E", cursor: "pointer", fontWeight: 800 }}>×</button>}
                               </span>
                             ))}
                           </div>

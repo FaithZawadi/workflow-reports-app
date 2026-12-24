@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { canManageAttendance, rolesOf } from "@/lib/roles";
 import { eventWorkerFilter } from "@/lib/attendanceScope";
 import { shiftsFor, groupByShiftDay } from "@/lib/attendanceShifts";
+import { ADJUST_FLOOR } from "./adjust/route";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -166,5 +167,6 @@ export async function GET(req) {
     });
   }
 
-  return Response.json({ rows, total, paidTotal, unpaidTotal, workerDays, totalUnits, totalPending, unset, canSetPaid });
+  const todayNairobi = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
+  return Response.json({ rows, total, paidTotal, unpaidTotal, workerDays, totalUnits, totalPending, unset, canSetPaid, adjustFloor: ADJUST_FLOOR || todayNairobi, today: todayNairobi });
 }
