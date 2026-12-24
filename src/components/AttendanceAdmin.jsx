@@ -245,6 +245,24 @@ function WagesReport() {
   }, [from, to, site, registeredBy, workerId]);
   useEffect(() => { load(); }, [load]);
 
+  // Only today's shifts may be adjusted (Africa/Nairobi, matching the server).
+  const todayNairobi = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
+  const adjust = async (r, delta) => {
+    const reason = window.prompt(
+      delta > 0 ? `Add a shift for ${r.workerName} (today). Reason, e.g. "double shift — not clocked":` : `Remove a shift for ${r.workerName} (today). Reason, e.g. "did not work the full shift":`,
+      ""
+    );
+    if (reason === null) return;
+    const res = await fetch("/api/attendance/wages/adjust", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workerId: r.workerId, deltaUnits: delta, reason }) });
+    if (!res.ok) return alert((await res.json().catch(() => ({}))).error || "Could not adjust.");
+    load();
+  };
+  const undoAdj = async (id) => {
+    const res = await fetch(`/api/attendance/wages/adjust?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) return alert((await res.json().catch(() => ({}))).error || "Could not undo.");
+    load();
+  };
+
   // Admin: record how far casual wages have been paid (applies to the current
   // site / casual / personnel filters; no filter = all casual workers in scope).
   const markPaidThrough = useCallback(async (through) => {
@@ -328,7 +346,7 @@ function WagesReport() {
       )}
 
       <p className="muted" style={{ fontSize: 12, marginTop: -2, marginBottom: 8 }}>
-        A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. A worker who doesn’t clock out is auto-clocked-out at the 10h mark and credited a full shift; an early clock-out (before the full shift) is held for MD approval. Pay = full shifts × the rate. Workers with no rate set show a dash — set it under <b>Workers</b>.
+        A full shift is an 8-hour day, inside a 10-hour window from clock-in (the extra 2h covers clocking in late); extra clock in/outs within that window are the same shift. Full shifts only — no half shifts. <b>Today’s shift counts as full the moment a worker clocks in</b>, so closing-day wages can be paid early. An early clock-out (before the full shift) on a past day is held for MD approval. Pay = full shifts × the rate. Use <b>+1 / −1</b> under Adjust to add a shift a worker worked but wasn’t clocked for (e.g. a double) or remove one that shouldn’t be paid — today only. Workers with no rate set show a dash — set it under <b>Workers</b>.
       </p>
 
       {data.rows.length === 0 && !busy && <div className="muted" style={{ fontSize: 13, padding: 12 }}>No attendance in this range.</div>}
@@ -344,7 +362,7 @@ function WagesReport() {
                 <span style={{ fontSize: 12.5, color: INK, fontWeight: 700 }}>{rows.length} worker{rows.length === 1 ? "" : "s"} · {fmtUnits(dayShifts)} shift{dayShifts === 1 ? "" : "s"} · {money(daySum) || "0"}</span>
               </div>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
-                <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Pay</th></tr></thead>
+                <thead><tr><th style={th}>Worker</th><th style={th}>Site</th><th style={{ ...th, textAlign: "center" }}>Shifts</th><th style={{ ...th, textAlign: "right" }}>Rate/shift</th><th style={{ ...th, textAlign: "right" }}>Pay</th><th style={{ ...th, textAlign: "center" }}>Adjust</th></tr></thead>
 
                 <tbody>
                   {rows.map((r, i) => (
@@ -361,6 +379,25 @@ function WagesReport() {
                         <div style={{ marginTop: 2 }}>
                           <span style={{ fontSize: 9.5, fontWeight: 800, color: r.paid ? "#2d6a40" : "#a86a1a", background: r.paid ? "#e8f5ec" : "#fdf3e6", borderRadius: 999, padding: "1px 6px" }}>{r.paid ? "Paid" : "Unpaid"}</span>
                         </div>
+                      </td>
+                      <td style={{ ...td, textAlign: "center", whiteSpace: "nowrap" }}>
+                        {date === todayNairobi ? (
+                          <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                            <button className="btn" onClick={() => adjust(r, 1)} title="Add a shift worked but not clocked (e.g. double shift)" style={{ fontSize: 11, padding: "2px 7px", color: "#2d6a40" }}>+1</button>
+                            <button className="btn" onClick={() => adjust(r, -1)} title="Remove a shift that shouldn't be paid" style={{ fontSize: 11, padding: "2px 7px", color: "#B03A2E" }}>−1</button>
+                          </span>
+                        ) : <span style={{ color: MUTE }} title="Only today’s shifts can be adjusted">🔒</span>}
+                        {r.adjustments && r.adjustments.length > 0 && (
+                          <div style={{ marginTop: 3, display: "flex", flexDirection: "column", gap: 1, textAlign: "left" }}>
+                            {r.adjustments.map((a) => (
+                              <span key={a.id} style={{ fontSize: 10, color: MUTE }}>
+                                <b style={{ color: a.deltaUnits > 0 ? "#2d6a40" : "#B03A2E" }}>{a.deltaUnits > 0 ? `+${a.deltaUnits}` : a.deltaUnits}</b>
+                                {a.reason ? ` ${a.reason}` : ""}
+                                {date === todayNairobi && <button onClick={() => undoAdj(a.id)} title="Undo" style={{ marginLeft: 4, border: 0, background: "transparent", color: "#B03A2E", cursor: "pointer", fontWeight: 800 }}>×</button>}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

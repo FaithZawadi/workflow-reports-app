@@ -1197,6 +1197,7 @@ model Worker {
   extraTiming      String? // EXTRA: IMMEDIATE | WEEKLY | MONTHLY | END_OF_JOB
   extraPayments    ExtraPayment[]
   extraWageChanges ExtraWageChange[]
+  wageAdjustments  WageAdjustment[]
 
   // Casual daily wages: the admin marks wages paid up to a date ("paid through").
   // In the daily-wages report every shift-day on or before this date reads as
@@ -1296,6 +1297,27 @@ model ClockEvent {
   @@index([at])
   @@index([type])
   @@index([approvalStatus])
+}
+
+// A manual shift adjustment a manager makes to a casual worker's pay for a given
+// day: remove a shift that shouldn't be paid (negative), or add one the worker
+// worked but wasn't clocked for — e.g. a double shift (positive). The daily
+// wages = clocked full shifts + the day's adjustments (never below zero). Kept
+// as its own record (not by editing clockings) so there is a clear, audited
+// trail of who adjusted what and why. Only today's day may be adjusted.
+model WageAdjustment {
+  id         String   @id @default(cuid())
+  workerId   String
+  worker     Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  day        String // YYYY-MM-DD (Africa/Nairobi) the adjustment applies to
+  deltaUnits Float // +1 adds a shift, -1 removes one
+  reason     String?
+  byId       String?
+  byName     String?
+  createdAt  DateTime @default(now())
+
+  @@index([workerId, day])
+  @@index([day])
 }
 
 // Petty cash forms: a Voucher (money spent, with particulars) and an Advance

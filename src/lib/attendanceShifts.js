@@ -75,9 +75,10 @@ export function groupByShiftDay(events, { windowMin = SHIFT_WINDOW_MIN } = {}) {
 
 // Group a worker's events (normally one day) into shift windows and value each
 // one. Returns shift tallies, payable units, per-shift detail and worked minutes.
-export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, fullMin = FULL_MIN, rulesStart = SHIFT_RULES_START } = {}) {
+export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, fullMin = FULL_MIN, rulesStart = SHIFT_RULES_START, creditOpenToday = true } = {}) {
   const sorted = [...events].sort((a, b) => new Date(a.at) - new Date(b.at));
   const wMs = windowMin * 60000;
+  const today = nairobiDate(Date.now());
 
   let firstIn = null, lastOut = null, openIn = null, minutes = 0;
   const windows = []; // { startMs, startAt, shift, approvalStatus, lastType, lastOutMs }
@@ -146,7 +147,14 @@ export function shiftsFor(events, { windowMin = SHIFT_WINDOW_MIN, fullMin = FULL
     else if (w.approvalStatus === "REJECTED") { tier = "rejected"; }
     else if (w.approvalStatus === "APPROVED") { tier = "full"; full += 1; u = 1; }
     else if (workedFull) { tier = "full"; full += 1; u = 1; }
-    else if (winOpen) { tier = "inprogress"; }      // still clocked in, not yet a full day
+    else if (winOpen) {
+      // Still clocked in. For TODAY'S shift we credit a full shift the moment the
+      // worker clocks in — so closing-day wages can be paid early, before the
+      // worker has clocked out. Earlier open shifts stay in-progress until they
+      // reach the full day (or auto-close at the 10h mark).
+      if (creditOpenToday && nairobiDate(w.startMs) === today) { tier = "full"; full += 1; u = 1; }
+      else tier = "inprogress";
+    }
     else { tier = "pending"; pending += 1; }        // clocked out early, not yet flagged → held for MD approval
     units += u;
     details.push({ label, tier, units: u, open: winOpen, reason: w.approvalReason || null });

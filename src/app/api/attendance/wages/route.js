@@ -79,6 +79,7 @@ export async function GET(req) {
       // or after this shift-day.
       const paid = !!meta.paidThrough && day <= meta.paidThrough;
       rows.push({
+        workerId: id,
         date: day,
         workerName: meta.workerName,
         jobTitle: meta.jobTitle,
@@ -88,12 +89,51 @@ export async function GET(req) {
         full: s.full,
         half: s.half,
         pending: s.pending,
-        units: s.units, // payable units = full + ½·half
+        clockedUnits: s.units, // units from clockings, before manual adjustments
+        adjUnits: 0,
+        adjustments: [],
+        units: s.units, // payable units (recomputed below with adjustments)
         pay: meta.rate == null ? null : s.units * Number(meta.rate),
         paid,
       });
     }
   }
+
+  // Manual shift adjustments (remove a shift that shouldn't be paid, or add one
+  // worked but not clocked). Merge them onto the matching worker-day row, adding
+  // a row where a worker was adjusted on a day with no clockings. Payable units
+  // never drop below zero.
+  const adjWhere = { worker: { kind: "CASUAL", ...(wf || {}) } };
+  if (workerId) adjWhere.workerId = workerId;
+  if (from || to) { adjWhere.day = {}; if (from) adjWhere.day.gte = from; if (to) adjWhere.day.lte = to; }
+  const adjItems = await prisma.wageAdjustment.findMany({
+    where: adjWhere,
+    orderBy: { createdAt: "asc" },
+    include: { worker: { select: { name: true, jobTitle: true, phone: true, dailyWage: true, wagesPaidThrough: true } } },
+  });
+  const rowByKey = new Map(rows.map((r) => [`${r.workerId}|${r.date}`, r]));
+  for (const a of adjItems) {
+    const key = `${a.workerId}|${a.day}`;
+    let r = rowByKey.get(key);
+    if (!r) {
+      const m = a.worker || {};
+      r = {
+        workerId: a.workerId, date: a.day, workerName: m.name || "—", jobTitle: m.jobTitle || null,
+        phone: m.phone || null, site: null, rate: m.dailyWage ?? null, full: 0, half: 0, pending: 0,
+        clockedUnits: 0, adjUnits: 0, adjustments: [], units: 0, pay: m.dailyWage == null ? null : 0,
+        paid: !!m.wagesPaidThrough && a.day <= m.wagesPaidThrough,
+      };
+      rows.push(r);
+      rowByKey.set(key, r);
+    }
+    r.adjUnits += a.deltaUnits;
+    r.adjustments.push({ id: a.id, deltaUnits: a.deltaUnits, reason: a.reason, byName: a.byName });
+  }
+  for (const r of rows) {
+    r.units = Math.max(0, (r.clockedUnits || 0) + (r.adjUnits || 0));
+    r.pay = r.rate == null ? null : r.units * Number(r.rate);
+  }
+
   rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.workerName.localeCompare(b.workerName)));
   const total = rows.reduce((s, r) => s + (Number(r.pay) || 0), 0);
   const paidTotal = rows.reduce((s, r) => s + (r.paid ? Number(r.pay) || 0 : 0), 0);
